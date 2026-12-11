@@ -2,6 +2,17 @@ import { Resend } from 'resend'
 import { sanityFetch } from '@/lib/sanity'
 import { siteSettingsQuery } from '@/lib/queries'
 import { bookingTypes } from '@/lib/site'
+import {
+  BOOKING_MAX_BODY_BYTES,
+  HONEYPOT_FIELD,
+  clientIp,
+  isRateLimited,
+  isSameOrigin,
+  submittedTooFast,
+  turnstileEnabled,
+  validateBookingDate,
+  verifyTurnstile,
+} from '@/lib/bookingGuard'
 
 const DEFAULT_TO = 'jasiahsteez@gmail.com'
 const DEFAULT_FROM = 'onboarding@resend.dev'
@@ -11,11 +22,32 @@ function clean(value, max) {
 }
 
 export async function POST(request) {
+  if (!isSameOrigin(request)) {
+    return Response.json({ error: 'Invalid request.' }, { status: 403 })
+  }
+
+  const declaredLength = Number(request.headers.get('content-length') || 0)
+  if (declaredLength > BOOKING_MAX_BODY_BYTES) {
+    return Response.json({ error: 'That request is too large.' }, { status: 413 })
+  }
+
   let body
   try {
-    body = await request.json()
+    const raw = await request.text()
+    if (new TextEncoder().encode(raw).length > BOOKING_MAX_BODY_BYTES) {
+      return Response.json({ error: 'That request is too large.' }, { status: 413 })
+    }
+    body = JSON.parse(raw)
   } catch {
     return Response.json({ error: 'Invalid request.' }, { status: 400 })
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return Response.json({ error: 'Invalid request.' }, { status: 400 })
+  }
+
+  // Only bots fill the hidden field. Answer like a success so they don't learn to skip it.
+  if (clean(body[HONEYPOT_FIELD], 200)) {
+    return Response.json({ ok: true })
   }
 
   const name = clean(body.name, 120)
@@ -44,13 +76,41 @@ export async function POST(request) {
   if (!types.includes(projectType)) {
     fields.projectType = 'Choose a booking type.'
   }
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    fields.date = 'Use a valid date.'
-  }
+  const dateError = validateBookingDate(date)
+  if (dateError) fields.date = dateError
   if (details.length < 10) fields.details = 'Add a few details.'
 
   if (Object.keys(fields).length) {
     return Response.json({ error: 'Check the form.', fields }, { status: 400 })
+  }
+
+  // Rate limit and Turnstile run after the field checks: a person fixing a typo shouldn't use
+  // up their attempts, and a Turnstile token only works once.
+  const ip = clientIp(request)
+  if (isRateLimited(ip)) {
+    return Response.json(
+      { error: 'Too many requests. Try again later.', fallback: true },
+      { status: 429 }
+    )
+  }
+
+  if (turnstileEnabled()) {
+    const result = await verifyTurnstile(body.turnstileToken, ip)
+    if (result === 'failed') {
+      return Response.json(
+        {
+          error: 'Could not verify the request. Reload the page and try again.',
+          fallback: true,
+        },
+        { status: 400 }
+      )
+    }
+    if (result === 'unavailable') {
+      return Response.json(
+        { error: 'Could not send the request.', fallback: true },
+        { status: 503 }
+      )
+    }
   }
 
   const apiKey = process.env.RESEND_API_KEY
@@ -60,6 +120,9 @@ export async function POST(request) {
       { status: 503 }
     )
   }
+
+  // Sent faster than a person can type. Still delivered, just marked so it stands out.
+  const flagged = submittedTooFast(body.startedAt)
 
   const lines = [`Name: ${name}`, `Email: ${email}`]
   if (phone) lines.push(`Phone: ${phone}`)
@@ -74,7 +137,7 @@ export async function POST(request) {
       from: process.env.BOOKING_FROM_EMAIL || DEFAULT_FROM,
       to: settings?.contactEmail || process.env.BOOKING_TO_EMAIL || DEFAULT_TO,
       replyTo: email,
-      subject: `Booking request: ${projectType} from ${name}`,
+      subject: `${flagged ? 'Check this one: ' : ''}Booking request: ${projectType} from ${name}`,
       text: lines.join('\n'),
     })
     if (error) {

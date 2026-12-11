@@ -1,8 +1,18 @@
 'use client'
 
-import { useState } from 'react'
-import { BOOKING_TYPES } from '@/lib/booking'
+import { useEffect, useRef, useState } from 'react'
+import { BOOKING_TYPES, HONEYPOT_FIELD } from '@/lib/booking'
 import { contactHref } from '@/lib/site'
+import TurnstileWidget from '@/components/TurnstileWidget'
+
+// Off-screen rather than display:none, which some bots skip.
+const HONEYPOT_STYLE = {
+  position: 'absolute',
+  left: '-10000px',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+}
 
 const EMPTY = {
   name: '',
@@ -37,6 +47,14 @@ export default function BookingForm({ email, types = BOOKING_TYPES }) {
   const [message, setMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [fallback, setFallback] = useState(false)
+  const [honeypot, setHoneypot] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileKey, setTurnstileKey] = useState(0)
+  const startedAt = useRef(0)
+
+  useEffect(() => {
+    startedAt.current = Date.now()
+  }, [])
 
   function update(event) {
     const { name, value } = event.target
@@ -54,7 +72,12 @@ export default function BookingForm({ email, types = BOOKING_TYPES }) {
       const res = await fetch('/api/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          [HONEYPOT_FIELD]: honeypot,
+          startedAt: startedAt.current,
+          turnstileToken,
+        }),
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
@@ -63,6 +86,9 @@ export default function BookingForm({ email, types = BOOKING_TYPES }) {
         return
       }
       setStatus('error')
+      // A Turnstile token works only once, so get a fresh one for the next try.
+      setTurnstileToken('')
+      setTurnstileKey((key) => key + 1)
       setMessage(data.error || 'Could not send that.')
       setFieldErrors(data.fields || {})
       setFallback(Boolean(data.fallback))
@@ -83,6 +109,18 @@ export default function BookingForm({ email, types = BOOKING_TYPES }) {
 
   return (
     <form className="booking-form" onSubmit={onSubmit} noValidate>
+      <div aria-hidden="true" style={HONEYPOT_STYLE}>
+        <label>
+          Company website
+          <input
+            name={HONEYPOT_FIELD}
+            value={honeypot}
+            onChange={(event) => setHoneypot(event.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </label>
+      </div>
       <label className="field">
         <span>Name</span>
         <input
@@ -154,6 +192,7 @@ export default function BookingForm({ email, types = BOOKING_TYPES }) {
         />
         {fieldErrors.details ? <small>{fieldErrors.details}</small> : null}
       </label>
+      <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} />
       <button className="send motion-press" type="submit" disabled={status === 'sending'}>
         {status === 'sending' ? 'Sending' : 'Send request'}
       </button>
