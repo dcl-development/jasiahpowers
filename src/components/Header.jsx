@@ -3,7 +3,17 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
+
+const NAV_BREAKPOINT_PX = 960
 
 const NAV = [
   { href: '/projects', label: 'Projects' },
@@ -47,63 +57,50 @@ function NavLinks({ pathname, musicLink, linkClassName, onNavigate }) {
 export default function Header({ title, musicLink }) {
   const pathname = usePathname()
   const menuId = useId()
-  const barRef = useRef(null)
-  const measureRef = useRef(null)
+  const headerRef = useRef(null)
   const toggleRef = useRef(null)
   const menuRef = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [compactNav, setCompactNav] = useState(false)
   const [headerHeight, setHeaderHeight] = useState(0)
+  const [desktopNav, setDesktopNav] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return window.matchMedia(`(min-width: ${NAV_BREAKPOINT_PX}px)`).matches
+  })
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false)
   }, [])
 
-  const openMenu = useCallback(() => {
-    setMenuOpen(true)
+  const toggleMenu = useCallback(() => {
+    setMenuOpen((open) => !open)
   }, [])
 
   useLayoutEffect(() => {
-    const header = barRef.current?.closest('header')
-    const bar = barRef.current
-    const measure = measureRef.current
-    if (!bar || !measure) return
+    const header = headerRef.current
+    if (!header) return
 
-  const updateHeaderHeight = () => {
-      if (header) {
-        setHeaderHeight(header.getBoundingClientRect().height)
-      }
+    const updateHeaderHeight = () => {
+      setHeaderHeight(header.getBoundingClientRect().height)
     }
 
-    const update = () => {
-      updateHeaderHeight()
-      const barStyles = getComputedStyle(bar)
-      const gap = parseFloat(barStyles.columnGap || barStyles.gap) || 16
-      const logo = bar.querySelector('.wordmark')
-      const logoWidth = logo?.getBoundingClientRect().width ?? 0
-      const navWidth = measure.scrollWidth
-      const toggleReserve = 44
-      const available = bar.clientWidth - logoWidth - gap - toggleReserve - 4
-      const nextCompact = available < navWidth
-      setCompactNav(nextCompact)
-      if (!nextCompact) {
-        setMenuOpen(false)
-      }
-    }
-
-    const observer = new ResizeObserver(update)
-    observer.observe(bar)
-    observer.observe(measure)
-    const logo = bar.querySelector('.wordmark')
-    if (logo) observer.observe(logo)
-    if (header) observer.observe(header)
-
-    update()
-    window.addEventListener('resize', update)
+    updateHeaderHeight()
+    const observer = new ResizeObserver(updateHeaderHeight)
+    observer.observe(header)
+    window.addEventListener('resize', updateHeaderHeight)
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', update)
+      window.removeEventListener('resize', updateHeaderHeight)
     }
+  }, [])
+
+  useEffect(() => {
+    const media = window.matchMedia(`(min-width: ${NAV_BREAKPOINT_PX}px)`)
+    const onChange = () => {
+      setDesktopNav(media.matches)
+      if (media.matches) setMenuOpen(false)
+    }
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
   }, [])
 
   useEffect(() => {
@@ -140,10 +137,6 @@ export default function Header({ title, musicLink }) {
     firstLink?.focus()
   }, [menuOpen])
 
-  const headerClass = ['site-header', compactNav ? 'is-compact-nav' : '']
-    .filter(Boolean)
-    .join(' ')
-
   const linkClass = 'motion-link'
 
   const headerStyle =
@@ -151,111 +144,99 @@ export default function Header({ title, musicLink }) {
       ? { '--site-header-h': `${headerHeight}px` }
       : undefined
 
-  return (
-    <header className={headerClass} style={headerStyle}>
-      <a className="skip" href="#content">
-        Skip to content
-      </a>
-      <div className="site-header__bar" ref={barRef}>
-        <Link href="/" className="wordmark" aria-label={title}>
-          <Image
-            src="/brand/logo-wordmark-black.png"
-            alt=""
-            width={417}
-            height={305}
-            priority
-            className="wordmark__logo"
-          />
-          <span className="visually-hidden">{title}</span>
-        </Link>
+  const toggleClass = menuOpen
+    ? 'site-nav-toggle is-open'
+    : 'site-nav-toggle'
 
-        <nav
-          className="site-nav site-nav--inline"
-          aria-label="Primary"
-          hidden={compactNav}
-        >
-          <div className="site-nav__group">
-            <NavLinks
-              pathname={pathname}
-              musicLink={musicLink}
-              linkClassName={linkClass}
-            />
-          </div>
-        </nav>
-
+  const mobileMenu = !desktopNav ? (
+      <div
+        id={menuId}
+        ref={menuRef}
+        className={menuOpen ? 'site-nav-menu is-open' : 'site-nav-menu'}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Primary navigation"
+        hidden={!menuOpen}
+        style={{ '--site-header-h': `${headerHeight}px` }}
+      >
         <button
           type="button"
-          ref={toggleRef}
-          className="site-nav-toggle"
-          aria-expanded={menuOpen}
-          aria-controls={menuId}
-          onClick={() => (menuOpen ? closeMenu() : openMenu())}
-          hidden={!compactNav}
-        >
-          <span className="visually-hidden">
-            {menuOpen ? 'Close menu' : 'Open menu'}
-          </span>
-          <span className="site-nav-toggle__bars" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-        </button>
-      </div>
-
-      <nav
-        ref={measureRef}
-        className="site-nav site-nav--measure"
-        aria-hidden="true"
-        tabIndex={-1}
-      >
-        <div className="site-nav__group">
-          <NavLinks
-            pathname={pathname}
-            musicLink={musicLink}
-            linkClassName={linkClass}
-          />
+          className="site-nav-menu__backdrop"
+          aria-label="Close menu"
+          tabIndex={-1}
+          onClick={closeMenu}
+        />
+        <div className="site-nav-menu__panel">
+          <nav className="site-nav site-nav--overlay" aria-label="Primary">
+            <div className="site-nav__group site-nav__group--stack">
+              <NavLinks
+                pathname={pathname}
+                musicLink={musicLink}
+                linkClassName={linkClass}
+                onNavigate={closeMenu}
+              />
+            </div>
+          </nav>
         </div>
-      </nav>
+      </div>
+    ) : null
 
-      {compactNav ? (
-        <div
-          id={menuId}
-          ref={menuRef}
-          className={menuOpen ? 'site-nav-menu is-open' : 'site-nav-menu'}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Primary navigation"
-          hidden={!menuOpen}
-        >
+  return (
+    <>
+      <header className="site-header" ref={headerRef} style={headerStyle}>
+        <a className="skip" href="#content">
+          Skip to content
+        </a>
+        <div className="site-header__bar">
+          <Link href="/" className="wordmark" aria-label={title}>
+            <Image
+              src="/brand/logo-wordmark-black.png"
+              alt=""
+              width={417}
+              height={305}
+              priority
+              className="wordmark__logo"
+            />
+            <span className="visually-hidden">{title}</span>
+          </Link>
+
+          <nav
+            className="site-nav site-nav--inline"
+            aria-label="Primary"
+            aria-hidden={desktopNav ? undefined : true}
+          >
+            <div className="site-nav__group">
+              <NavLinks
+                pathname={pathname}
+                musicLink={musicLink}
+                linkClassName={linkClass}
+              />
+            </div>
+          </nav>
+
           <button
             type="button"
-            className="site-nav-menu__backdrop"
-            aria-label="Close menu"
-            tabIndex={-1}
-            onClick={closeMenu}
-          />
-          <div className="site-nav-menu__panel">
-            <button
-              type="button"
-              className="site-nav-menu__close motion-link"
-              onClick={closeMenu}
-            >
-              Close
-            </button>
-            <nav className="site-nav site-nav--overlay" aria-label="Primary">
-              <div className="site-nav__group site-nav__group--stack">
-                <NavLinks
-                  pathname={pathname}
-                  musicLink={musicLink}
-                  linkClassName={linkClass}
-                  onNavigate={closeMenu}
-                />
-              </div>
-            </nav>
-          </div>
+            ref={toggleRef}
+            className={toggleClass}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={toggleMenu}
+            hidden={desktopNav ? true : undefined}
+          >
+            <span className="visually-hidden">
+              {menuOpen ? 'Close menu' : 'Open menu'}
+            </span>
+            <span className="site-nav-toggle__bars" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
         </div>
-      ) : null}
-    </header>
+      </header>
+      {typeof document !== 'undefined' && mobileMenu
+        ? createPortal(mobileMenu, document.body)
+        : null}
+    </>
   )
 }
