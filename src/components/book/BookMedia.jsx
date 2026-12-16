@@ -5,10 +5,74 @@ import BookSculpture from '@/components/book/BookSculpture'
 import MotionImage from '@/components/motion/MotionImage'
 import { imageMeta, imageSrc } from '@/lib/image'
 
+const TURN_MS = 780
+const FLAT_FADE_MS = 320
+const LANDSCAPE_RATIO = 1.18
+
 function formatViewerLabel(template, { index, total }) {
   return String(template ?? '')
     .replace(/\{index\}/g, String(index))
     .replace(/\{total\}/g, String(total))
+}
+
+function compositeBaseDuringTurn(fromLayout, toLayout, dir) {
+  if (!fromLayout || !toLayout) return toLayout
+  if (dir === 'forward') {
+    return {
+      mode: 'pair',
+      left: fromLayout.mode === 'panorama' ? null : fromLayout.left,
+      right: toLayout.right,
+      endpaper: fromLayout.endpaper && !fromLayout.left,
+    }
+  }
+  return {
+    mode: 'pair',
+    left: toLayout.left,
+    right: fromLayout.right,
+    endpaper: toLayout.endpaper && !toLayout.left,
+  }
+}
+
+function spreadLayout(items, index) {
+  const right = items[index]
+  if (!right) return null
+  const meta = imageMeta(right.image)
+  const landscape = meta.width / meta.height >= LANDSCAPE_RATIO
+  if (landscape) {
+    return { mode: 'panorama', panorama: right, right, left: null, endpaper: false }
+  }
+  return {
+    mode: 'pair',
+    left: index > 0 ? items[index - 1] : null,
+    right,
+    endpaper: index === 0,
+  }
+}
+
+function preloadUrl(url) {
+  return new Promise((resolve) => {
+    if (!url) {
+      resolve()
+      return
+    }
+    const img = new Image()
+    img.onload = () => resolve()
+    img.onerror = () => resolve()
+    img.src = url
+  })
+}
+
+async function preloadSpread(items, index) {
+  const layout = spreadLayout(items, index)
+  if (!layout) return
+  const urls = []
+  if (layout.mode === 'panorama') {
+    urls.push(imageSrc(layout.panorama.image, 1600))
+  } else {
+    if (layout.left) urls.push(imageSrc(layout.left.image, 1400))
+    urls.push(imageSrc(layout.right.image, 1400))
+  }
+  await Promise.all(urls.map(preloadUrl))
 }
 
 function usePrefersReducedMotion() {
@@ -23,18 +87,32 @@ function usePrefersReducedMotion() {
   return reduced
 }
 
+function useNarrowViewport() {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 919px)')
+    const sync = () => setNarrow(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  return narrow
+}
+
 export default function BookMedia({ photos, viewer }) {
   const items = (photos || []).filter((item) => item?.image?.asset)
   const reducedMotion = usePrefersReducedMotion()
-  const [selected, setSelected] = useState(0)
+  const narrow = useNarrowViewport()
+  const [viewIndex, setViewIndex] = useState(0)
   const [open, setOpen] = useState(false)
-  const [turning, setTurning] = useState(null)
+  const [turn, setTurn] = useState(null)
+  const [flatFade, setFlatFade] = useState(null)
+  const [busy, setBusy] = useState(false)
   const touchRef = useRef({ x: 0, y: 0 })
   const turnTimerRef = useRef(null)
 
   const total = items.length
-  const safeIndex = total ? Math.min(selected, total - 1) : 0
-  const current = total ? items[safeIndex] : null
+  const safeIndex = total ? Math.min(viewIndex, total - 1) : 0
   const labels = viewer || {}
 
   const clearTurnTimer = useCallback(() => {
@@ -47,39 +125,60 @@ export default function BookMedia({ photos, viewer }) {
   useEffect(() => clearTurnTimer, [clearTurnTimer])
 
   const goTo = useCallback(
-    (index, { openBook = false } = {}) => {
-      if (!total) return
+    async (index, { openBook = false } = {}) => {
+      if (!total || busy) return
       const next = ((index % total) + total) % total
 
       if (!open && !openBook) {
-        setSelected(next)
+        setViewIndex(next)
         return
       }
 
       if (!open && openBook) {
-        setSelected(next)
+        setViewIndex(next)
         setOpen(true)
         return
       }
 
       if (next === safeIndex) return
 
-      if (reducedMotion) {
-        setSelected(next)
+      const fromLayout = spreadLayout(items, safeIndex)
+      const toLayout = spreadLayout(items, next)
+      const usePanoramaFade =
+        reducedMotion ||
+        fromLayout?.mode === 'panorama' ||
+        toLayout?.mode === 'panorama'
+
+      setBusy(true)
+      await preloadSpread(items, next)
+
+      if (usePanoramaFade) {
+        setFlatFade({ from: safeIndex, to: next, show: 'from' })
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => setFlatFade((f) => (f ? { ...f, show: 'to' } : f)))
+        })
+        clearTurnTimer()
+        turnTimerRef.current = window.setTimeout(() => {
+          setViewIndex(next)
+          setFlatFade(null)
+          setBusy(false)
+          turnTimerRef.current = null
+        }, FLAT_FADE_MS)
         return
       }
 
       const delta = (next - safeIndex + total) % total
-      const direction = delta <= total / 2 ? 'forward' : 'back'
-      setTurning(direction)
+      const dir = delta <= total / 2 ? 'forward' : 'back'
+      setTurn({ from: safeIndex, to: next, dir })
       clearTurnTimer()
       turnTimerRef.current = window.setTimeout(() => {
-        setSelected(next)
-        setTurning(null)
+        setViewIndex(next)
+        setTurn(null)
+        setBusy(false)
         turnTimerRef.current = null
-      }, 420)
+      }, TURN_MS)
     },
-    [clearTurnTimer, open, reducedMotion, safeIndex, total]
+    [busy, clearTurnTimer, items, open, reducedMotion, safeIndex, total]
   )
 
   const step = useCallback(
@@ -91,16 +190,12 @@ export default function BookMedia({ photos, viewer }) {
 
   const openBook = useCallback(() => {
     if (!total) return
-    if (reducedMotion) {
-      setOpen(true)
-      return
-    }
     setOpen(true)
-  }, [reducedMotion, total])
+  }, [total])
 
   const onKeyDown = useCallback(
     (event) => {
-      if (!total) return
+      if (!total || busy) return
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         step(-1)
@@ -118,11 +213,13 @@ export default function BookMedia({ photos, viewer }) {
       if (event.key === 'Escape' && open) {
         event.preventDefault()
         setOpen(false)
-        setTurning(null)
+        setTurn(null)
+        setFlatFade(null)
+        setBusy(false)
         clearTurnTimer()
       }
     },
-    [clearTurnTimer, open, openBook, step, total]
+    [busy, clearTurnTimer, open, openBook, step, total]
   )
 
   const onTouchStart = useCallback((event) => {
@@ -133,7 +230,7 @@ export default function BookMedia({ photos, viewer }) {
 
   const onTouchEnd = useCallback(
     (event) => {
-      if (!total) return
+      if (!total || busy) return
       const touch = event.changedTouches[0]
       if (!touch) return
       const dx = touch.clientX - touchRef.current.x
@@ -142,20 +239,20 @@ export default function BookMedia({ photos, viewer }) {
       if (dx < 0) step(1)
       else step(-1)
     },
-    [step, total]
+    [busy, step, total]
   )
 
   if (!total) {
     return (
       <div className="book-media book-media--empty" aria-hidden="true">
-        <motionBookPlaceholder />
+        <div className="book-media__world">
+          <BookSculpture className="book-media__sculpture" />
+        </div>
         <span className="visually-hidden">{labels.mediaViewerRegionLabel}</span>
       </div>
     )
   }
 
-  const meta = imageMeta(current.image)
-  const alt = String(current.alt ?? '').trim()
   const thumbTemplate = labels.mediaViewerThumbLabel
   const thumbLabel = (index) => {
     const item = items[index]
@@ -171,18 +268,16 @@ export default function BookMedia({ photos, viewer }) {
     index: safeIndex + 1,
     total,
   })
-  const spreadClass = [
-    'book-media__spread',
-    open ? 'book-media__spread--open' : '',
-    turning ? `book-media__spread--turn-${turning}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  const flat = reducedMotion
+
+  const displayIndex = turn ? turn.from : safeIndex
+  const ariaImage = items[safeIndex]
+  const ariaAlt = String(ariaImage?.alt ?? '').trim()
+
+  const useFlatSpread = (reducedMotion && open) || Boolean(flatFade)
 
   return (
     <div
-      className={`book-media${flat ? ' book-media--flat' : ''}`}
+      className={`book-media${useFlatSpread ? ' book-media--flat' : ''}${narrow ? ' book-media--narrow' : ''}`}
       role="region"
       aria-label={labels.mediaViewerRegionLabel}
       tabIndex={0}
@@ -194,6 +289,7 @@ export default function BookMedia({ photos, viewer }) {
             type="button"
             className="book-media__nav book-media__nav--prev"
             aria-label={labels.mediaViewerPreviousLabel}
+            disabled={busy}
             onClick={() => step(-1)}
           />
         ) : null}
@@ -203,21 +299,17 @@ export default function BookMedia({ photos, viewer }) {
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
-          {flat ? (
-            <figure className="book-media__flat">
-              <MotionImage
-                key={`flat-${current.image.asset._ref || safeIndex}-${safeIndex}`}
-                src={imageSrc(current.image, 1400)}
-                alt={alt}
-                width={meta.width}
-                height={meta.height}
-                sizes="(max-width: 919px) 100vw, min(40rem, 46vw)"
-                priority={safeIndex === 0}
-                className="book-media__flat-img"
-              />
-            </figure>
+          {useFlatSpread ? (
+            <FlatSpread
+              items={items}
+              index={safeIndex}
+              fade={flatFade}
+              ariaAlt={ariaAlt}
+            />
           ) : (
-            <div className={`book-media__world${open ? ' book-media__world--open' : ''}`}>
+            <div
+              className={`book-media__world${open ? ' book-media__world--open' : ''}`}
+            >
               <div className="book-media__closed" aria-hidden={open}>
                 <button
                   type="button"
@@ -228,15 +320,13 @@ export default function BookMedia({ photos, viewer }) {
                   <BookSculpture className="book-media__sculpture" />
                 </button>
               </div>
-              <div className={spreadClass} aria-hidden={!open}>
-                <MotionSpread
-                  current={current}
-                  safeIndex={safeIndex}
-                  alt={alt}
-                  meta={meta}
-                  open={open}
-                />
-              </div>
+              <OpenBookSpread
+                open={open}
+                turn={turn}
+                items={items}
+                viewIndex={displayIndex}
+                ariaAlt={ariaAlt}
+              />
             </div>
           )}
         </div>
@@ -246,6 +336,7 @@ export default function BookMedia({ photos, viewer }) {
             type="button"
             className="book-media__nav book-media__nav--next"
             aria-label={labels.mediaViewerNextLabel}
+            disabled={busy}
             onClick={() => step(1)}
           />
         ) : null}
@@ -255,71 +346,220 @@ export default function BookMedia({ photos, viewer }) {
         {pageStatus}
       </p>
 
-      <ul className="book-media__thumbs" role="list">
-        {items.map((item, index) => {
-          const thumbMeta = imageMeta(item.image)
-          const isSelected = index === safeIndex
-          return (
-            <li key={`${item.image.asset._ref || 'photo'}-${index}`}>
-              <button
-                type="button"
-                className={`book-media__thumb${isSelected ? ' book-media__thumb--selected' : ''}`}
-                aria-pressed={isSelected}
-                aria-label={thumbLabel(index)}
-                onClick={() => goTo(index, { openBook: true })}
-              >
-                <MotionImage
-                  src={imageSrc(item.image, 240)}
-                  alt=""
-                  width={thumbMeta.width}
-                  height={thumbMeta.height}
-                  sizes="72px"
-                  loading={index > 3 ? 'lazy' : undefined}
-                  aria-hidden
-                  className="book-media__thumb-img"
-                />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      <div className="book-media__thumbs-track">
+        <ul className="book-media__thumbs" role="list">
+          {items.map((item, index) => {
+            const thumbMeta = imageMeta(item.image)
+            const isSelected = index === safeIndex
+            return (
+              <li key={`${item.image.asset._ref || 'photo'}-${index}`}>
+                <button
+                  type="button"
+                  className={`book-media__thumb${isSelected ? ' book-media__thumb--selected' : ''}`}
+                  aria-pressed={isSelected}
+                  aria-label={thumbLabel(index)}
+                  disabled={busy}
+                  onClick={() => goTo(index, { openBook: true })}
+                >
+                  <MotionImage
+                    src={imageSrc(item.image, 240)}
+                    alt=""
+                    width={thumbMeta.width}
+                    height={thumbMeta.height}
+                    sizes="72px"
+                    loading={index > 3 ? 'lazy' : undefined}
+                    aria-hidden
+                    className="book-media__thumb-img"
+                  />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </div>
   )
 }
 
-function motionBookPlaceholder() {
+function FlatSpread({ items, index, fade, ariaAlt }) {
+  if (!fade) {
+    const layout = spreadLayout(items, index)
+    if (!layout) return null
+    return (
+      <figure className="book-media__flat">
+        <SpreadPages
+          layout={layout}
+          priority
+          ariaAlt={ariaAlt}
+          sizes="(max-width: 919px) 96vw, 44rem"
+        />
+      </figure>
+    )
+  }
   return (
-    <div className="book-media__world">
-      <BookSculpture className="book-media__sculpture" />
+    <figure className="book-media__flat book-media__flat--fading">
+      <div
+        className={`book-media__flat-layer${fade.show === 'from' ? ' book-media__flat-layer--top' : ''}`}
+      >
+        <SpreadPages
+          layout={spreadLayout(items, fade.from)}
+          ariaAlt={ariaAlt}
+          sizes="(max-width: 919px) 96vw, 44rem"
+        />
+      </div>
+      <div
+        className={`book-media__flat-layer${fade.show === 'to' ? ' book-media__flat-layer--top' : ''}`}
+      >
+        <SpreadPages
+          layout={spreadLayout(items, fade.to)}
+          ariaAlt={ariaAlt}
+          sizes="(max-width: 919px) 96vw, 44rem"
+        />
+      </div>
+    </figure>
+  )
+}
+
+function OpenBookSpread({ open, turn, items, viewIndex, ariaAlt }) {
+  const spreadClass = [
+    'book-media__open',
+    open ? 'book-media__open--visible' : '',
+    turn ? `book-media__open--turn-${turn.dir}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const fromLayout = turn ? spreadLayout(items, turn.from) : null
+  const toLayout = turn ? spreadLayout(items, turn.to) : null
+  const baseLayout = turn
+    ? compositeBaseDuringTurn(fromLayout, toLayout, turn.dir)
+    : spreadLayout(items, viewIndex)
+
+  return (
+    <div className={spreadClass} aria-hidden={!open}>
+      <div className="book-media__open-scene">
+        <div className="book-media__open-volume">
+          <span className="book-media__open-shadow" aria-hidden="true" />
+          <span className="book-media__open-board book-media__open-board--left" aria-hidden="true" />
+          <span className="book-media__open-board book-media__open-board--right" aria-hidden="true" />
+          <span className="book-media__open-fore-edge" aria-hidden="true" />
+          <span className="book-media__open-head-edge" aria-hidden="true" />
+          <span className="book-media__open-foot-edge" aria-hidden="true" />
+
+          <div className="book-media__open-sheets">
+            <span className="book-media__open-gutter" aria-hidden="true" />
+
+            {baseLayout ? (
+              <>
+                <h2 className="visually-hidden">{ariaAlt || 'Book spread'}</h2>
+                <div className="book-media__open-base">
+                  <SpreadPages
+                    layout={baseLayout}
+                    priority={!turn && viewIndex === 0}
+                    sizes="(max-width: 919px) 46vw, 21rem"
+                  />
+                </div>
+              </>
+            ) : null}
+
+            {turn && fromLayout && toLayout ? (
+              <TurningLeaf
+                dir={turn.dir}
+                fromLayout={fromLayout}
+                toLayout={toLayout}
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
 
-function MotionSpread({ current, safeIndex, alt, meta, open }) {
+function TurningLeaf({ dir, fromLayout, toLayout }) {
+  const side = dir === 'forward' ? 'right' : 'left'
+  return (
+    <div
+      className={`book-media__open-leaf book-media__open-leaf--${side} book-media__open-leaf--active`}
+      aria-hidden="true"
+    >
+      <span className="book-media__open-leaf-shade" />
+      <span className="book-media__open-leaf-face book-media__open-leaf-face--front">
+        <LeafFace layout={fromLayout} side={dir === 'forward' ? 'right' : 'left'} />
+      </span>
+      <span className="book-media__open-leaf-face book-media__open-leaf-face--back">
+        <LeafFace layout={toLayout} side={dir === 'forward' ? 'left' : 'left'} />
+      </span>
+    </div>
+  )
+}
+
+function LeafFace({ layout, side }) {
+  if (layout.mode === 'panorama') {
+    return <PagePhoto item={layout.panorama} className="book-media__open-photo" sizes="21rem" />
+  }
+  if (side === 'right') {
+    return <PagePhoto item={layout.right} className="book-media__open-photo" sizes="21rem" />
+  }
+  if (layout.left) {
+    return <PagePhoto item={layout.left} className="book-media__open-photo" sizes="21rem" />
+  }
+  return <Endpaper className="book-media__open-photo" />
+}
+
+function SpreadPages({ layout, priority, ariaAlt, sizes = '21rem' }) {
+  if (layout.mode === 'panorama') {
+    return (
+      <div className="book-media__open-panorama">
+        <PagePhoto
+          item={layout.panorama}
+          className="book-media__open-photo book-media__open-photo--panorama"
+          priority={priority}
+          sizes={`(max-width: 919px) 92vw, 44rem`}
+          alt={ariaAlt}
+        />
+      </div>
+    )
+  }
   return (
     <>
-      <span className="book-media__spread-shadow" aria-hidden="true" />
-      <div className="book-media__spread-body">
-        <span className="book-media__page book-media__page--left" aria-hidden="true" />
-        <span className="book-media__page book-media__page--right">
-          <span className="book-media__page-sheet">
-            <MotionImage
-              key={`spread-${current.image.asset._ref || safeIndex}-${safeIndex}`}
-              src={imageSrc(current.image, 1400)}
-              alt={alt}
-              width={meta.width}
-              height={meta.height}
-              sizes="(max-width: 919px) 84vw, 22rem"
-              priority={safeIndex === 0 && open}
-              loading={safeIndex === 0 ? undefined : 'lazy'}
-              className="book-media__page-img"
-            />
-          </span>
-        </span>
-        <span className="book-media__spread-spine" aria-hidden="true" />
-        <span className="book-media__spread-top" aria-hidden="true" />
-        <span className="book-media__spread-bottom" aria-hidden="true" />
+      <div className="book-media__open-page book-media__open-page--left">
+        {layout.left ? (
+          <PagePhoto item={layout.left} className="book-media__open-photo" priority={priority} sizes={sizes} />
+        ) : (
+          <Endpaper className="book-media__open-photo" />
+        )}
+      </div>
+      <div className="book-media__open-page book-media__open-page--right">
+        <PagePhoto
+          item={layout.right}
+          className="book-media__open-photo"
+          priority={priority}
+          sizes={sizes}
+          alt={ariaAlt}
+        />
       </div>
     </>
+  )
+}
+
+function Endpaper({ className = '' }) {
+  return <span className={`book-media__open-endpaper ${className}`.trim()} aria-hidden="true" />
+}
+
+function PagePhoto({ item, className, priority, sizes, alt }) {
+  const meta = imageMeta(item.image)
+  const resolvedAlt = alt !== undefined ? alt : String(item.alt ?? '').trim()
+  return (
+    <MotionImage
+      src={imageSrc(item.image, 1600)}
+      alt={resolvedAlt}
+      width={meta.width}
+      height={meta.height}
+      sizes={sizes}
+      priority={priority}
+      loading={priority ? undefined : 'lazy'}
+      className={className}
+    />
   )
 }
