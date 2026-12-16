@@ -624,8 +624,8 @@ html.intro-settled .home .motion-reveal {
     width: 100%;
     min-height: clamp(300px, 88vw, 388px);
     margin-top: 12px;
-    margin-bottom: 20px;
-    padding-bottom: 4px;
+    margin-bottom: 6px;
+    padding-bottom: 0;
     overflow: visible;
     isolation: isolate;
   }
@@ -670,13 +670,23 @@ html.intro-settled .home .motion-reveal {
 
   .home-spotlight .book-burst {
     z-index: 6;
-    width: 42%;
-    right: -2%;
-    top: -6%;
+    left: -8%;
+    right: auto;
+    bottom: 0;
+    top: auto;
+    width: 40%;
+  }
+
+  .home-spotlight .book-burst__bob {
+    transform: rotateZ(10deg) rotateX(9deg) rotateY(20deg);
   }
 
   .home .reel-section {
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+
+  .home .reel {
+    padding-block: 10px;
   }
 
   .home .reel__card {
