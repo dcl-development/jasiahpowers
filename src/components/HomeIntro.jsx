@@ -1,7 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import BookSculpture from '@/components/book/BookSculpture'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { claimHomeIntroRun } from '@/lib/homeIntroSession'
 import { MOTION } from '@/lib/motion'
 
@@ -35,19 +34,78 @@ function clearFlyStyles(el) {
   el.style.willChange = ''
   el.style.width = ''
   el.style.height = ''
+  el.style.left = ''
+  el.style.top = ''
+  el.style.right = ''
+  el.style.bottom = ''
+  el.classList.remove('intro-measure')
+}
+
+function measureSeat(book) {
+  book.classList.add('intro-measure')
+  const rect = book.getBoundingClientRect()
+  book.classList.remove('intro-measure')
+  return rect
+}
+
+function pinAtRect(book, rect) {
+  book.style.left = `${rect.left}px`
+  book.style.top = `${rect.top}px`
+  book.style.width = `${rect.width}px`
+  book.style.height = `${rect.height}px`
+  book.style.right = 'auto'
+  book.style.bottom = 'auto'
+  book.style.transform = 'none'
+}
+
+function applyFlip(book, from, to, { animate, onDone }) {
+  if (!to?.width || !from?.width) {
+    onDone?.(false)
+    return
+  }
+
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  const dx = to.left - from.left
+  const dy = to.top - from.top
+
+  pinAtRect(book, from)
+  book.style.transformOrigin = 'top left'
+  book.style.willChange = 'transform'
+
+  if (!animate) {
+    clearFlyStyles(book)
+    onDone?.(false)
+    return
+  }
+
+  book.style.transition = 'none'
+  book.style.transform = 'none'
+  book.offsetHeight
+
+  book.style.transition = `transform ${MOVE_MS}ms ${MOTION.easing.out}`
+  book.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
+
+  let settled = false
+  const complete = (ok) => {
+    if (settled) return
+    settled = true
+    book.removeEventListener('transitionend', onEnd)
+    onDone?.(ok)
+  }
+  const onEnd = (event) => {
+    if (event.propertyName !== 'transform') return
+    complete(true)
+  }
+  book.addEventListener('transitionend', onEnd)
+  window.setTimeout(() => complete(true), MOVE_MS + 160)
 }
 
 export default function HomeIntro() {
   const overlayRef = useRef(null)
-  const bookRef = useRef(null)
   const finished = useRef(false)
   const flying = useRef(false)
-  const [bookStage, setBookStage] = useState(null)
-
-  const bindBookStage = useCallback((node) => {
-    bookRef.current = node
-    setBookStage(node)
-  }, [])
+  const flyToken = useRef(0)
 
   useLayoutEffect(() => {
     if (shouldPlay()) {
@@ -58,13 +116,11 @@ export default function HomeIntro() {
   useEffect(() => {
     const root = document.documentElement
     if (!root.classList.contains('intro-pending')) return undefined
-    if (!bookStage) return undefined
     if (process.env.NODE_ENV === 'production' && !claimHomeIntroRun()) {
       return undefined
     }
 
     const overlay = overlayRef.current
-    const book = bookStage
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finished.current = true
@@ -76,8 +132,10 @@ export default function HomeIntro() {
 
     let hold
     let safety
-    let resizeFrame
     let targetWait
+    let resizeFrame
+
+    const resolveBook = () => document.querySelector('.home-book')
 
     const teardownListeners = () => {
       window.removeEventListener('click', skip)
@@ -91,19 +149,24 @@ export default function HomeIntro() {
       if (finished.current) return
       finished.current = true
       flying.current = false
+      flyToken.current += 1
       markSeen()
       window.clearTimeout(hold)
       window.clearTimeout(safety)
       window.clearTimeout(targetWait)
       cancelAnimationFrame(resizeFrame)
       teardownListeners()
-      clearFlyStyles(book)
-      root.classList.remove('intro-reveal')
+
+      const book = resolveBook()
+      root.classList.remove('intro-reveal', 'intro-flying')
 
       const motionOk = animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (motionOk) {
         root.classList.add('intro-landing', 'intro-settled')
         root.classList.remove('intro-pending')
+        requestAnimationFrame(() => {
+          clearFlyStyles(book)
+        })
         if (overlay) {
           overlay.style.transition = 'opacity 420ms var(--motion-ease)'
           overlay.style.opacity = '0'
@@ -118,6 +181,7 @@ export default function HomeIntro() {
         }, 1700)
       } else {
         root.classList.remove('intro-pending')
+        clearFlyStyles(book)
         if (overlay) overlay.hidden = true
       }
     }
@@ -126,45 +190,53 @@ export default function HomeIntro() {
     const skip = () => landPage(false)
 
     const onResize = () => {
-      if (!flying.current) return
-      landPage(false)
+      if (!flying.current || finished.current) return
+      const book = resolveBook()
+      if (!book) return
+      const token = flyToken.current + 1
+      flyToken.current = token
+      book.style.transition = 'none'
+      const from = book.getBoundingClientRect()
+      pinAtRect(book, from)
+      const to = measureSeat(book)
+      requestAnimationFrame(() => {
+        if (flyToken.current !== token || finished.current) return
+        applyFlip(book, from, to, {
+          animate: true,
+          onDone: (ok) => {
+            if (flyToken.current !== token || finished.current) return
+            if (ok) finish()
+          },
+        })
+      })
     }
-
-    const resolveTarget = () => document.querySelector('.home-book .book-turn')
 
     const play = () => {
       if (finished.current) return
-      const target = resolveTarget()
-      const from = book.getBoundingClientRect()
-      const to = target?.getBoundingClientRect()
-      if (!to?.width || !from.width) {
+      const book = resolveBook()
+      if (!book) {
         landPage(false)
         return
       }
 
       flying.current = true
-      root.classList.add('intro-reveal')
+      root.classList.add('intro-reveal', 'intro-flying')
 
-      const sx = to.width / from.width
-      const sy = to.height / from.height
-      const dx = to.left - from.left
-      const dy = to.top - from.top
-
-      book.style.transformOrigin = 'top left'
-      book.style.willChange = 'transform'
-      book.style.transition = `transform ${MOVE_MS}ms ${MOTION.easing.out}`
-      book.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
-
-      const onEnd = (event) => {
-        if (event.propertyName !== 'transform') return
-        book.removeEventListener('transitionend', onEnd)
-        finish()
+      const from = book.getBoundingClientRect()
+      const to = measureSeat(book)
+      if (!to?.width || !from.width) {
+        landPage(false)
+        return
       }
-      book.addEventListener('transitionend', onEnd)
-      safety = window.setTimeout(() => {
-        book.removeEventListener('transitionend', onEnd)
-        finish()
-      }, MOVE_MS + 120)
+
+      applyFlip(book, from, to, {
+        animate: true,
+        onDone: (ok) => {
+          if (finished.current) return
+          if (ok) finish()
+          else landPage(false)
+        },
+      })
     }
 
     const scheduleFly = () => {
@@ -177,8 +249,9 @@ export default function HomeIntro() {
 
     const waitForTarget = (attempt = 0) => {
       if (finished.current) return
-      const targetWidth = resolveTarget()?.getBoundingClientRect().width ?? 0
-      if (targetWidth > 120) {
+      const book = resolveBook()
+      const turnWidth = book?.querySelector('.book-turn')?.getBoundingClientRect().width ?? 0
+      if (turnWidth > 80) {
         scheduleFly()
         return
       }
@@ -200,13 +273,7 @@ export default function HomeIntro() {
     return () => {
       teardownListeners()
     }
-  }, [bookStage])
+  }, [])
 
-  return (
-    <div className="intro" ref={overlayRef} aria-hidden="true">
-      <div className="intro__book-stage" ref={bindBookStage}>
-        <BookSculpture className="intro__book" />
-      </div>
-    </div>
-  )
+  return <div className="intro" ref={overlayRef} aria-hidden="true" />
 }
