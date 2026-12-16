@@ -415,7 +415,8 @@ html.intro-reveal .intro {
 }
 
 html.intro-pending .home-book .book-turn,
-html.intro-pending .home-book .book-burst {
+html.intro-pending .home-book .book-burst,
+html.intro-pending .home-book .book-burst-rig {
   opacity: 0;
   pointer-events: none;
 }
@@ -457,7 +458,8 @@ html.intro-settled .book-announcement {
 
 html.intro-landing .home-book,
 html.intro-landing .home-book .book-turn,
-html.intro-landing .home-book .book-burst {
+html.intro-landing .home-book .book-burst,
+html.intro-landing .home-book .book-burst-rig {
   opacity: 1;
   pointer-events: auto;
 }
@@ -655,7 +657,8 @@ html.intro-settled .home .motion-reveal {
   }
 
   .home-spotlight > .home-book .book-turn,
-  .home-spotlight > .home-book .book-burst {
+  .home-spotlight > .home-book .book-burst,
+  .home-spotlight > .home-book .book-burst-rig .book-burst {
     pointer-events: auto;
   }
 
@@ -666,6 +669,16 @@ html.intro-settled .home .motion-reveal {
     left: auto;
     top: auto;
     width: 82%;
+  }
+
+  .home-spotlight .book-burst-rig {
+    position: absolute;
+    right: 0;
+    bottom: 2%;
+    left: auto;
+    top: auto;
+    width: 82%;
+    z-index: 8;
   }
 
   .home-spotlight .home-book .book-burst {
@@ -726,6 +739,22 @@ html.intro-settled .home .motion-reveal {
   transform-style: preserve-3d;
 }
 
+.book-turn > .book-idle {
+  position: absolute;
+  inset: 0;
+}
+
+.home-book .book-burst-rig {
+  position: absolute;
+  right: 6%;
+  bottom: 3%;
+  width: 52%;
+  aspect-ratio: 528 / 776;
+  z-index: 8;
+  transform-style: flat;
+  pointer-events: none;
+}
+
 .book-flip {
   position: absolute;
   inset: 0;
@@ -737,13 +766,22 @@ html.intro-settled .home .motion-reveal {
   cursor: pointer;
 }
 
-.book-idle, .book-solid, .book-solid > span {
+.book-volume,
+.book-idle,
+.book-solid,
+.book-solid > span {
   position: absolute;
   inset: 0;
 }
 
-.book-idle, .book-solid {
+.book-volume,
+.book-idle,
+.book-solid {
   transform-style: preserve-3d;
+}
+
+.home-book .book-burst-rig.book-idle {
+  transform-style: flat;
 }
 
 .book-idle {
@@ -801,12 +839,13 @@ html.intro-settled .home .motion-reveal {
   --burst-star: polygon(50% 0%, 59% 11%, 72% 5%, 75% 19%, 89% 19%, 86% 33%, 99% 39%, 90% 50%, 99% 61%, 86% 67%, 89% 81%, 75% 81%, 72% 95%, 59% 89%, 50% 100%, 41% 89%, 28% 95%, 25% 81%, 11% 81%, 14% 67%, 1% 61%, 10% 50%, 1% 39%, 14% 33%, 11% 19%, 25% 19%, 28% 5%, 41% 11%);
   position: absolute;
   display: block;
-  perspective: 160cqw;
   color: #17120a;
-  z-index: 6;
   pointer-events: auto;
-  transform: translateZ(12cqw);
-  transform-style: preserve-3d;
+}
+
+.home-book .book-burst-rig .book-burst {
+  transform-style: flat;
+  perspective: none;
 }
 
 /* Burst sits inside the animated book-idle; offsets match the old home-book anchoring. */
@@ -820,8 +859,11 @@ html.intro-settled .home .motion-reveal {
 .book-burst__bob {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
   transform: rotateZ(-12deg) rotateX(7deg) rotateY(-16deg);
+}
+
+.home-book .book-burst-rig .book-burst__bob {
+  transform-style: flat;
 }
 
 .book-burst__layer,
@@ -982,8 +1024,8 @@ html.intro-settled .home .motion-reveal {
   }
 
   .home-video:focus-within .home-video-tilt,
-  .home-book .book-idle:has(.book-burst:focus-visible),
-  .home-book .book-idle:has(.book-flip:focus-visible) {
+  .home-book:has(.book-burst:focus-visible) .book-idle,
+  .home-book:has(.book-flip:focus-visible) .book-idle {
     animation-play-state: paused;
   }
 
