@@ -15,7 +15,7 @@ export async function generateMetadata() {
   const description = settings?.seoDescription?.trim()
   const image = settings?.shareImage?.asset
     ? urlFor(settings.shareImage).width(1200).height(630).fit('crop').url()
-    : null
+    : '/brand/og-default.png'
 
   return {
     metadataBase: new URL('https://www.jasiahpowers.com'),
@@ -31,13 +31,13 @@ export async function generateMetadata() {
       siteName,
       type: 'website',
       locale: 'en_US',
-      ...(image ? { images: [{ url: image, width: 1200, height: 630 }] } : {}),
+      images: [{ url: image, width: 1200, height: 630 }],
     },
     twitter: {
-      card: image ? 'summary_large_image' : 'summary',
+      card: 'summary_large_image',
       title: siteName,
       ...(description ? { description } : {}),
-      ...(image ? { images: [image] } : {}),
+      images: [image],
     },
   }
 }

@@ -1,18 +1,14 @@
+const ICON_32 =
+  'data:image/png;base64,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'
+
 export function StudioIcon() {
   return (
-    <svg viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
-      <rect width="32" height="32" fill="currentColor" />
-      <text
-        x="16"
-        y="21.5"
-        textAnchor="middle"
-        fontFamily="Helvetica, Arial, sans-serif"
-        fontSize="13"
-        fontWeight="500"
-        fill="#f4efe6"
-      >
-        JP
-      </text>
-    </svg>
+    <img
+      src={ICON_32}
+      alt=""
+      width="1em"
+      height="1em"
+      style={{ display: 'block', borderRadius: 2 }}
+    />
   )
 }

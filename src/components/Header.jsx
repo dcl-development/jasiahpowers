@@ -21,15 +21,16 @@ export default function Header({ title, musicLink }) {
         Skip to content
       </a>
       <div className="site-header__bar">
-        <Link href="/" className="wordmark">
+        <Link href="/" className="wordmark" aria-label={title}>
           <Image
-            src="/logo-mark.png"
+            src="/brand/logo-wordmark-black.png"
             alt=""
-            width={72}
-            height={88}
-            className="wordmark__mark"
+            width={417}
+            height={305}
+            priority
+            className="wordmark__logo"
           />
-          <span className="wordmark__text">{title}</span>
+          <span className="visually-hidden">{title}</span>
         </Link>
         <nav className="site-nav" aria-label="Primary">
           <div className="site-nav__group">
