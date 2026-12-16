@@ -40,7 +40,15 @@ export const bookPageQuery = defineQuery(`*[_type == "bookPage"][0]{
   refundSummary,
   startingInventory,
   pauseSales,
-  seoDescription
+  pauseSalesMessage,
+  seoDescription,
+  mediaViewerRegionLabel,
+  mediaViewerPreviousLabel,
+  mediaViewerNextLabel,
+  mediaViewerOpenCoverLabel,
+  mediaViewerThumbLabel,
+  mediaViewerPageStatus,
+  mediaViewerQuantityLabel
 }`)
 
 export const bookPageInventoryQuery = defineQuery(`*[_type == "bookPage"][0]{
