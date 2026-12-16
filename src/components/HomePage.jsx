@@ -32,10 +32,12 @@ export default function HomePage({
         <Reveal as="section" className="home-video" delay={1}>
           <h2 className="visually-hidden">Video</h2>
           <div className="home-video-float">
-            <div className="home-video-yaw">
+            <div className="home-video-tilt">
               <div className="home-video-plaque">
                 <span className="home-video-edge home-video-edge--left" aria-hidden="true" />
                 <span className="home-video-edge home-video-edge--right" aria-hidden="true" />
+                <span className="home-video-edge home-video-edge--top" aria-hidden="true" />
+                <span className="home-video-edge home-video-edge--bottom" aria-hidden="true" />
                 <div className="home-video-award">
                   <HomeFeaturedVideo videoId={videoId} />
                 </div>

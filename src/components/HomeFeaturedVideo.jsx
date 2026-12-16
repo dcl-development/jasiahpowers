@@ -36,10 +36,11 @@ export default function HomeFeaturedVideo({ videoId }) {
   const hostRef = useRef(null)
   const playerRef = useRef(null)
   const tickRef = useRef(null)
+  const autoplayTriedRef = useRef(false)
 
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(true)
   const [duration, setDuration] = useState(0)
   const [current, setCurrent] = useState(0)
   const [volume, setVolume] = useState(100)
@@ -67,6 +68,30 @@ export default function HomeFeaturedVideo({ videoId }) {
     stopTick()
     tickRef.current = window.setInterval(syncTime, 400)
   }, [stopTick, syncTime])
+
+  const shouldSkipAutoplay = useCallback(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true
+    const connection = navigator.connection
+    if (!connection) return false
+    if (connection.saveData) return true
+    const slow = ['slow-2g', '2g'].includes(connection.effectiveType || '')
+    return slow
+  }, [])
+
+  const tryAutoplay = useCallback(() => {
+    if (autoplayTriedRef.current || shouldSkipAutoplay()) return
+    const player = playerRef.current
+    if (!player?.playVideo) return
+    if (document.documentElement.classList.contains('intro-pending')) return
+
+    autoplayTriedRef.current = true
+    player.mute()
+    setMuted(true)
+  // Attempt after a tick so mute is applied before play.
+    window.requestAnimationFrame(() => {
+      player.playVideo()
+    })
+  }, [shouldSkipAutoplay])
 
   useEffect(() => {
     let cancelled = false
@@ -101,6 +126,8 @@ export default function HomeFeaturedVideo({ videoId }) {
             if (typeof level === 'number') setVolume(level)
             const data = event.target.getVideoData?.()
             if (data?.title) setVideoTitle(data.title)
+            event.target.mute()
+            setMuted(true)
             setReady(true)
           },
           onStateChange: (event) => {
@@ -131,6 +158,48 @@ export default function HomeFeaturedVideo({ videoId }) {
       playerRef.current = null
     }
   }, [videoId, startTick, stopTick, syncTime])
+
+  useEffect(() => {
+    if (!ready) return undefined
+    const shell = shellRef.current
+    if (!shell) return undefined
+
+    let introObserver
+    let viewObserver
+
+    const watchView = () => {
+      viewObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            tryAutoplay()
+            viewObserver?.disconnect()
+          }
+        },
+        { threshold: 0.35 },
+      )
+      viewObserver.observe(shell)
+    }
+
+    if (document.documentElement.classList.contains('intro-pending')) {
+      introObserver = new MutationObserver(() => {
+        if (!document.documentElement.classList.contains('intro-pending')) {
+          introObserver?.disconnect()
+          watchView()
+        }
+      })
+      introObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+    } else {
+      watchView()
+    }
+
+    return () => {
+      introObserver?.disconnect()
+      viewObserver?.disconnect()
+    }
+  }, [ready, tryAutoplay])
 
   const togglePlay = useCallback(() => {
     const player = playerRef.current
