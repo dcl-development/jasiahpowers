@@ -619,18 +619,64 @@ html.intro-settled .home .motion-reveal {
 
 @media (max-width: 759px) {
   .home-spotlight {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    padding-bottom: 12px;
+    position: relative;
+    display: block;
+    width: 100%;
+    min-height: clamp(196px, 54vw, 248px);
+    margin-top: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 0;
+    overflow: visible;
+    isolation: isolate;
   }
 
-  .home-video {
-    width: 94%;
+  .home-spotlight > .home-video {
+    position: relative;
+    width: 52%;
+    max-width: 198px;
+    z-index: 1;
+    margin: 0;
+    transform: translate(-4px, 0);
   }
 
-  .home-book {
-    max-width: 340px;
-    justify-self: center;
+  .home-spotlight > .home-book {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 50%;
+    max-width: 186px;
+    margin: 0;
+    z-index: 3;
+    transform: none;
+    aspect-ratio: 1 / 1;
+    perspective: 900px;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+
+  .home-spotlight > .home-book .book-turn,
+  .home-spotlight > .home-book .book-burst {
+    pointer-events: auto;
+  }
+
+  .home-spotlight .book-turn {
+    position: absolute;
+    left: -14%;
+    top: 10%;
+    right: auto;
+    bottom: auto;
+    width: 88%;
+  }
+
+  .home-spotlight .book-burst {
+    z-index: 6;
+    width: 44%;
+    right: -4%;
+    top: -2%;
+  }
+
+  .home .reel-section {
+    margin-top: 8px;
   }
 }
 
@@ -977,7 +1023,13 @@ html.intro-settled .home .motion-reveal {
   z-index: 0;
 }
 
-.home-video-player__host iframe {
+.home-video-player__host iframe,
+.home-video-player__iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
   pointer-events: none;
 }
 

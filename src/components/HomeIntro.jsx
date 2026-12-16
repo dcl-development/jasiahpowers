@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import BookSculpture from '@/components/book/BookSculpture'
+import { claimHomeIntroRun } from '@/lib/homeIntroSession'
 import { MOTION } from '@/lib/motion'
 
 const SEEN = 'jp-intro-seen'
 const HOLD_MS = 2000
 const MOVE_MS = 960
-let introRun = 0
 
 function shouldPlay() {
   try {
@@ -42,24 +42,42 @@ export default function HomeIntro() {
   const bookRef = useRef(null)
   const finished = useRef(false)
   const flying = useRef(false)
+  const [bookStage, setBookStage] = useState(null)
+
+  const bindBookStage = useCallback((node) => {
+    bookRef.current = node
+    setBookStage(node)
+  }, [])
 
   useLayoutEffect(() => {
-    if (!shouldPlay()) return
-    document.documentElement.classList.add('intro-pending')
+    if (shouldPlay()) {
+      document.documentElement.classList.add('intro-pending')
+    }
   }, [])
 
   useEffect(() => {
     const root = document.documentElement
-    const runId = ++introRun
-    if (!root.classList.contains('intro-pending')) return
+    if (!root.classList.contains('intro-pending')) return undefined
+    if (!bookStage) return undefined
+    if (process.env.NODE_ENV === 'production' && !claimHomeIntroRun()) {
+      return undefined
+    }
 
     const overlay = overlayRef.current
-    const book = bookRef.current
-    const target = document.querySelector('.home-book .book-turn')
+    const book = bookStage
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finished.current = true
+      markSeen()
+      root.classList.remove('intro-pending')
+      if (overlay) overlay.hidden = true
+      return undefined
+    }
 
     let hold
     let safety
     let resizeFrame
+    let targetWait
 
     const teardownListeners = () => {
       window.removeEventListener('click', skip)
@@ -76,6 +94,7 @@ export default function HomeIntro() {
       markSeen()
       window.clearTimeout(hold)
       window.clearTimeout(safety)
+      window.clearTimeout(targetWait)
       cancelAnimationFrame(resizeFrame)
       teardownListeners()
       clearFlyStyles(book)
@@ -104,7 +123,6 @@ export default function HomeIntro() {
     }
 
     const finish = () => landPage(true)
-
     const skip = () => landPage(false)
 
     const onResize = () => {
@@ -112,25 +130,20 @@ export default function HomeIntro() {
       landPage(false)
     }
 
-    if (
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !book ||
-      !target
-    ) {
-      landPage(false)
-      return
-    }
+    const resolveTarget = () => document.querySelector('.home-book .book-turn')
 
     const play = () => {
       if (finished.current) return
+      const target = resolveTarget()
       const from = book.getBoundingClientRect()
-      const to = target.getBoundingClientRect()
-      if (!from.width || !to.width) {
+      const to = target?.getBoundingClientRect()
+      if (!to?.width || !from.width) {
         landPage(false)
         return
       }
 
       flying.current = true
+      root.classList.add('intro-reveal')
 
       const sx = to.width / from.width
       const sy = to.height / from.height
@@ -154,11 +167,28 @@ export default function HomeIntro() {
       }, MOVE_MS + 120)
     }
 
-    hold = window.setTimeout(() => {
-      resizeFrame = requestAnimationFrame(() => {
-        requestAnimationFrame(play)
-      })
-    }, HOLD_MS)
+    const scheduleFly = () => {
+      hold = window.setTimeout(() => {
+        resizeFrame = requestAnimationFrame(() => {
+          requestAnimationFrame(play)
+        })
+      }, HOLD_MS)
+    }
+
+    const waitForTarget = (attempt = 0) => {
+      if (finished.current) return
+      if (resolveTarget()?.getBoundingClientRect().width) {
+        scheduleFly()
+        return
+      }
+      if (attempt > 60) {
+        landPage(false)
+        return
+      }
+      targetWait = window.setTimeout(() => waitForTarget(attempt + 1), 50)
+    }
+
+    waitForTarget(0)
 
     window.addEventListener('click', skip)
     window.addEventListener('wheel', skip, { passive: true })
@@ -167,22 +197,13 @@ export default function HomeIntro() {
     window.addEventListener('resize', onResize)
 
     return () => {
-      window.clearTimeout(hold)
-      window.clearTimeout(safety)
-      cancelAnimationFrame(resizeFrame)
       teardownListeners()
-      queueMicrotask(() => {
-        if (introRun === runId && !finished.current) {
-          clearFlyStyles(book)
-          root.classList.remove('intro-pending', 'intro-reveal')
-        }
-      })
     }
-  }, [])
+  }, [bookStage])
 
   return (
     <div className="intro" ref={overlayRef} aria-hidden="true">
-      <div className="intro__book-stage" ref={bookRef}>
+      <div className="intro__book-stage" ref={bindBookStage}>
         <BookSculpture className="intro__book" />
       </div>
     </div>

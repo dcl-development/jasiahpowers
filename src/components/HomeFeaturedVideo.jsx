@@ -102,6 +102,10 @@ export default function HomeFeaturedVideo({ videoId }) {
     return slow
   }, [])
 
+  const markShellReady = useCallback(() => {
+    setReady(true)
+  }, [])
+
   const tryAutoplay = useCallback(() => {
     if (autoplayTriedRef.current || shouldSkipAutoplay()) return
     const player = playerRef.current
@@ -177,6 +181,11 @@ export default function HomeFeaturedVideo({ videoId }) {
       playerRef.current = null
     }
   }, [videoId, embedSrc, startTick, stopTick, syncTime])
+
+  useEffect(() => {
+    const fallback = window.setTimeout(markShellReady, 2800)
+    return () => window.clearTimeout(fallback)
+  }, [videoId, markShellReady])
 
   useEffect(() => {
     if (!ready) return undefined
@@ -305,6 +314,7 @@ export default function HomeFeaturedVideo({ videoId }) {
             title="YouTube video player"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
+            onLoad={markShellReady}
           />
         ) : null}
       </div>
