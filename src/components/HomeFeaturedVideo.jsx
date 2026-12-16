@@ -103,6 +103,7 @@ export default function HomeFeaturedVideo({ videoId }) {
       if (cancelled || !hostRef.current) return
 
       player = new window.YT.Player(hostRef.current, {
+        host: 'https://www.youtube-nocookie.com',
         videoId,
         width: '100%',
         height: '100%',
@@ -115,6 +116,7 @@ export default function HomeFeaturedVideo({ videoId }) {
           playsinline: 1,
           enablejsapi: 1,
           origin: window.location.origin,
+          widget_referrer: window.location.origin,
         },
         events: {
           onReady: (event) => {

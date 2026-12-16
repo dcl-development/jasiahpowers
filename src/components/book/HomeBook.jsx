@@ -64,10 +64,13 @@ export default function HomeBook() {
       </button>
       <Link href="/shop" className="book-burst" aria-label="Shop Let’s Figure It Out, book out now">
         <span className="book-burst__bob">
-          <span className="book-burst__yaw">
+          <span className="book-burst__tilt">
             <span className="book-burst__plaque">
+              <span className="book-burst__shadow" aria-hidden="true" />
               <span className="book-burst__edge book-burst__edge--left" aria-hidden="true" />
               <span className="book-burst__edge book-burst__edge--right" aria-hidden="true" />
+              <span className="book-burst__edge book-burst__edge--top" aria-hidden="true" />
+              <span className="book-burst__edge book-burst__edge--bottom" aria-hidden="true" />
               <span className="book-burst__face">
                 <span className="book-burst__label">
                   Book

@@ -69,7 +69,7 @@ export default function HomeIntro() {
       window.removeEventListener('resize', onResize)
     }
 
-    const finish = () => {
+    const landPage = (animated) => {
       if (finished.current) return
       finished.current = true
       flying.current = false
@@ -80,15 +80,29 @@ export default function HomeIntro() {
       teardownListeners()
       clearFlyStyles(book)
       root.classList.remove('intro-reveal')
-      root.classList.remove('intro-pending')
       if (overlay) overlay.hidden = true
+
+      const motionOk = animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (motionOk) {
+        root.classList.add('intro-settled')
+        requestAnimationFrame(() => {
+          root.classList.remove('intro-pending')
+        })
+        window.setTimeout(() => {
+          root.classList.remove('intro-settled')
+        }, 1600)
+      } else {
+        root.classList.remove('intro-pending')
+      }
     }
 
-    const skip = () => finish()
+    const finish = () => landPage(true)
+
+    const skip = () => landPage(false)
 
     const onResize = () => {
       if (!flying.current) return
-      finish()
+      landPage(false)
     }
 
     if (
@@ -96,7 +110,7 @@ export default function HomeIntro() {
       !book ||
       !target
     ) {
-      finish()
+      landPage(false)
       return
     }
 
@@ -105,12 +119,11 @@ export default function HomeIntro() {
       const from = book.getBoundingClientRect()
       const to = target.getBoundingClientRect()
       if (!from.width || !to.width) {
-        finish()
+        landPage(false)
         return
       }
 
       flying.current = true
-      root.classList.add('intro-reveal')
 
       const sx = to.width / from.width
       const sy = to.height / from.height
