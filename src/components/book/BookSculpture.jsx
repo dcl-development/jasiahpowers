@@ -1,6 +1,11 @@
-export default function BookSculpture({ className = '', back = false }) {
+export default function BookSculpture({ className = '', back = false, children }) {
+  const decorativeOnly = children == null
+
   return (
-    <span className={`book-idle${className ? ` ${className}` : ''}`} aria-hidden="true">
+    <span
+      className={`book-idle${className ? ` ${className}` : ''}`}
+      aria-hidden={decorativeOnly ? 'true' : undefined}
+    >
       <span className={back ? 'book-solid book-solid--back' : 'book-solid'}>
         <span className="book-front" />
         <span className="book-back" />
@@ -9,6 +14,7 @@ export default function BookSculpture({ className = '', back = false }) {
         <span className="book-top" />
         <span className="book-bottom" />
       </span>
+      {children}
     </span>
   )
 }
