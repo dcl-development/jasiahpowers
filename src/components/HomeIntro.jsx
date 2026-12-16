@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import BookSculpture from '@/components/book/BookSculpture'
 import { MOTION } from '@/lib/motion'
 
 const SEEN = 'jp-intro-seen'
-const HOLD_MS = 480
-const MOVE_MS = MOTION.duration.intro
+const HOLD_MS = 2000
+const MOVE_MS = 960
 let introRun = 0
 
 function shouldPlay() {
@@ -26,23 +27,19 @@ function markSeen() {
   }
 }
 
-function clearFlyStyles(logo, name) {
-  if (logo) {
-    logo.style.transition = ''
-    logo.style.transform = ''
-    logo.style.transformOrigin = ''
-    logo.style.willChange = ''
-  }
-  if (name) {
-    name.style.transition = ''
-    name.style.transform = ''
-    name.style.transformOrigin = ''
-    name.style.willChange = ''
-  }
+function clearFlyStyles(el) {
+  if (!el) return
+  el.style.transition = ''
+  el.style.transform = ''
+  el.style.transformOrigin = ''
+  el.style.willChange = ''
+  el.style.width = ''
+  el.style.height = ''
 }
 
-export default function HomeIntro({ title }) {
+export default function HomeIntro() {
   const overlayRef = useRef(null)
+  const bookRef = useRef(null)
   const finished = useRef(false)
   const flying = useRef(false)
 
@@ -57,10 +54,8 @@ export default function HomeIntro({ title }) {
     if (!root.classList.contains('intro-pending')) return
 
     const overlay = overlayRef.current
-    const logo = overlay?.querySelector('.intro__logo')
-    const name = overlay?.querySelector('.intro__name')
-    const targetLogo = document.querySelector('.wordmark__mark')
-    const targetName = document.querySelector('.wordmark__text')
+    const book = bookRef.current
+    const target = document.querySelector('.home-book .book-turn')
 
     let hold
     let safety
@@ -74,7 +69,7 @@ export default function HomeIntro({ title }) {
       window.removeEventListener('resize', onResize)
     }
 
-    const finish = (animated) => {
+    const finish = () => {
       if (finished.current) return
       finished.current = true
       flying.current = false
@@ -83,71 +78,59 @@ export default function HomeIntro({ title }) {
       window.clearTimeout(safety)
       cancelAnimationFrame(resizeFrame)
       teardownListeners()
-      clearFlyStyles(logo, name)
+      clearFlyStyles(book)
       root.classList.remove('intro-reveal')
       root.classList.remove('intro-pending')
       if (overlay) overlay.hidden = true
     }
 
-    const skip = () => finish(false)
+    const skip = () => finish()
 
     const onResize = () => {
       if (!flying.current) return
-      finish(false)
+      finish()
     }
 
     if (
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !logo ||
-      !name ||
-      !targetLogo ||
-      !targetName
+      !book ||
+      !target
     ) {
-      finish(false)
+      finish()
       return
-    }
-
-    const fly = (el, from, to, scaleX, scaleY) => {
-      const dx = to.left - from.left
-      const dy = to.top - from.top
-      el.style.transformOrigin = 'top left'
-      el.style.willChange = 'transform'
-      el.style.transition = `transform ${MOVE_MS}ms ${MOTION.easing.out}`
-      const sx = scaleX ?? to.width / from.width
-      const sy = scaleY ?? to.height / from.height
-      if (Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) {
-        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`
-      } else {
-        el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
-      }
     }
 
     const play = () => {
       if (finished.current) return
-      const fromLogo = logo.getBoundingClientRect()
-      const fromName = name.getBoundingClientRect()
-      const toLogo = targetLogo.getBoundingClientRect()
-      const toName = targetName.getBoundingClientRect()
-      if (!fromLogo.width || !fromName.width || !toLogo.width || !toName.width) {
-        finish(false)
+      const from = book.getBoundingClientRect()
+      const to = target.getBoundingClientRect()
+      if (!from.width || !to.width) {
+        finish()
         return
       }
 
       flying.current = true
       root.classList.add('intro-reveal')
-      fly(logo, fromLogo, toLogo)
-      fly(name, fromName, toName, 1, 1)
+
+      const sx = to.width / from.width
+      const sy = to.height / from.height
+      const dx = to.left - from.left
+      const dy = to.top - from.top
+
+      book.style.transformOrigin = 'top left'
+      book.style.willChange = 'transform'
+      book.style.transition = `transform ${MOVE_MS}ms ${MOTION.easing.out}`
+      book.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
 
       const onEnd = (event) => {
         if (event.propertyName !== 'transform') return
-        if (event.target !== name) return
-        name.removeEventListener('transitionend', onEnd)
-        finish(true)
+        book.removeEventListener('transitionend', onEnd)
+        finish()
       }
-      name.addEventListener('transitionend', onEnd)
+      book.addEventListener('transitionend', onEnd)
       safety = window.setTimeout(() => {
-        name.removeEventListener('transitionend', onEnd)
-        finish(true)
+        book.removeEventListener('transitionend', onEnd)
+        finish()
       }, MOVE_MS + 120)
     }
 
@@ -170,7 +153,7 @@ export default function HomeIntro({ title }) {
       teardownListeners()
       queueMicrotask(() => {
         if (introRun === runId && !finished.current) {
-          clearFlyStyles(logo, name)
+          clearFlyStyles(book)
           root.classList.remove('intro-pending', 'intro-reveal')
         }
       })
@@ -179,17 +162,8 @@ export default function HomeIntro({ title }) {
 
   return (
     <div className="intro" ref={overlayRef} aria-hidden="true">
-      <div className="intro__lockup">
-        {/* Plain img so the portrait is in the first HTML, before the image optimizer. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className="intro__logo"
-          src="/logo-mark.png"
-          alt=""
-          width={640}
-          height={786}
-        />
-        <p className="intro__name wordmark__text">{title}</p>
+      <div className="intro__book-stage" ref={bookRef}>
+        <BookSculpture className="intro__book" />
       </div>
     </div>
   )

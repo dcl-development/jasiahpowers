@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import BookSculpture from '@/components/book/BookSculpture'
 
 export default function HomeBook() {
   const [back, setBack] = useState(false)
@@ -15,16 +16,7 @@ export default function HomeBook() {
         aria-label={back ? 'Show front cover of Let’s Figure It Out' : 'Show back cover of Let’s Figure It Out'}
         onClick={() => setBack((value) => !value)}
       >
-        <span className="book-idle" aria-hidden="true">
-          <span className={back ? 'book-solid book-solid--back' : 'book-solid'}>
-            <span className="book-front" />
-            <span className="book-back" />
-            <span className="book-spine" />
-            <span className="book-pages" />
-            <span className="book-top" />
-            <span className="book-bottom" />
-          </span>
-        </span>
+        <BookSculpture back={back} />
       </button>
       <Link href="/shop" className="book-burst" aria-label="Shop Let’s Figure It Out, book out now">
         <span>Book<br />out&nbsp;now!</span>
