@@ -27,6 +27,17 @@ const base = {
   pauseSales: false,
 }
 
+const viewerDefaults = {
+  pauseSalesMessage: 'Sales are paused.',
+  mediaViewerRegionLabel: 'Book photos',
+  mediaViewerPreviousLabel: 'Previous photo',
+  mediaViewerNextLabel: 'Next photo',
+  mediaViewerOpenCoverLabel: 'Open book to photo {index} of {total}',
+  mediaViewerThumbLabel: 'Show photo {index} of {total}',
+  mediaViewerPageStatus: 'Photo {index} of {total}',
+  mediaViewerQuantityLabel: 'Qty',
+}
+
 if (!projectId || !dataset) {
   console.error(
     'Missing NEXT_PUBLIC_SANITY_PROJECT_ID / NEXT_PUBLIC_SANITY_DATASET (or SANITY_STUDIO_*).'
@@ -49,9 +60,9 @@ const client = createClient({
 
 const existing = await client.fetch('*[_id == $id][0]._id', { id: docId })
 if (existing) {
-  await client.patch(docId).set(base).commit()
-  console.log('Updated Book singleton.')
+  await client.patch(docId).setIfMissing(viewerDefaults).commit()
+  console.log('Patched missing Shop viewer fields on Book singleton.')
 } else {
-  await client.createOrReplace(base)
+  await client.createOrReplace({ ...base, ...viewerDefaults })
   console.log('Created Book singleton.')
 }
