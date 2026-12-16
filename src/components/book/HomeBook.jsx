@@ -20,8 +20,9 @@ export default function HomeBook() {
           onClick={() => setBack((value) => !value)}
         />
       </div>
-      <span className="book-burst-rig book-idle">
-        <Link href="/shop" className="book-burst" aria-label="Shop Let’s Figure It Out, book out now">
+      <span className="book-burst-sync">
+        <span className="book-burst-motion book-idle">
+          <Link href="/shop" className="book-burst" aria-label="Shop Let’s Figure It Out, book out now">
           <span className="book-burst__bob">
             {Array.from({ length: 10 }, (_, index) => (
               <span
@@ -35,7 +36,8 @@ export default function HomeBook() {
               <span className="book-burst__label">Book<br />out&nbsp;now!</span>
             </span>
           </span>
-        </Link>
+          </Link>
+        </span>
       </span>
     </>
   )
