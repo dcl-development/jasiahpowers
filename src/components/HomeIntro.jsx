@@ -177,11 +177,12 @@ export default function HomeIntro() {
 
     const waitForTarget = (attempt = 0) => {
       if (finished.current) return
-      if (resolveTarget()?.getBoundingClientRect().width) {
+      const targetWidth = resolveTarget()?.getBoundingClientRect().width ?? 0
+      if (targetWidth > 120) {
         scheduleFly()
         return
       }
-      if (attempt > 60) {
+      if (attempt > 80) {
         landPage(false)
         return
       }

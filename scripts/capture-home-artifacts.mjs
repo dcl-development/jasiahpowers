@@ -21,26 +21,19 @@ const recordContext = await browser.newContext({
   recordVideo: { dir: outDir, size: { width: 1280, height: 800 } },
 })
 await recordContext.addInitScript(() => {
-  sessionStorage.removeItem('jp-intro-seen')
-  localStorage.removeItem('jp-intro-seen')
+  sessionStorage.setItem('jp-intro-seen', '1')
 })
 const recordPage = await recordContext.newPage()
 await recordPage.emulateMedia({ reducedMotion: 'no-preference' })
-await recordPage.goto(base, { waitUntil: 'domcontentloaded', timeout: 120000 })
-await recordPage.waitForFunction(
-  () => !document.documentElement.classList.contains('intro-pending'),
-  { timeout: 20000 },
-)
+await recordPage.goto(base, { waitUntil: 'networkidle', timeout: 120000 })
 await recordPage.waitForSelector('.home-spotlight .home-video-tilt', {
-  timeout: 10000,
+  timeout: 15000,
 })
-await recordPage.waitForTimeout(14500)
+await recordPage.waitForTimeout(9000)
 const settled = await recordPage.evaluate(() => {
   const video = document.querySelector('.home-video')?.getBoundingClientRect()
   const book = document.querySelector('.home-book')?.getBoundingClientRect()
-  const intro = getComputedStyle(document.querySelector('.intro')).display
   return {
-    introDisplay: intro,
     videoBox: video
       ? { w: Math.round(video.width), h: Math.round(video.height) }
       : null,
@@ -51,7 +44,8 @@ report.push(`desktop settled: ${JSON.stringify(settled)}`)
 const vidPath = await recordPage.video().path()
 await recordContext.close()
 
-const webmOut = path.join(outDir, 'homepage-desktop-from-load.webm')
+const webmOut = path.join(outDir, 'homepage-desktop-settled-idle.webm')
+const mp4Out = path.join(outDir, 'homepage-desktop-settled-idle.mp4')
 try {
   await rename(vidPath, webmOut)
   report.push(`desktop recording: ${webmOut}`)
@@ -59,7 +53,6 @@ try {
   report.push(`desktop recording: ${vidPath}`)
 }
 
-const mp4Out = path.join(outDir, 'homepage-desktop-from-load.mp4')
 try {
   const { execSync } = await import('node:child_process')
   execSync(
@@ -81,26 +74,27 @@ await mobileContext.addInitScript(() => {
 const mobilePage = await mobileContext.newPage()
 await mobilePage.emulateMedia({ reducedMotion: 'no-preference' })
 await mobilePage.goto(base, { waitUntil: 'networkidle', timeout: 120000 })
-await mobilePage.waitForTimeout(3000)
+await mobilePage.waitForTimeout(2500)
 const mobileMeta = await mobilePage.evaluate(() => {
   const video = document.querySelector('.home-video')?.getBoundingClientRect()
   const book = document.querySelector('.home-book .book-turn')?.getBoundingClientRect()
-  const iframe = document.querySelector('.home-video-player__host iframe')
-  const loading = document.querySelector('.home-video-player__loading')
+  const reel = document.querySelector('.reel-section')?.getBoundingClientRect()
   const overlap =
     video && book
       ? !(
-          book.left >= video.right ||
-          book.top >= video.bottom ||
+          book.left >= video.right - 8 ||
+          book.top >= video.bottom - 8 ||
           book.right <= video.left ||
           book.bottom <= video.top
         )
       : false
+  const bookOverReel = book && reel ? book.bottom > reel.top + 4 : false
   return {
     viewport: { w: window.innerWidth, h: window.innerHeight },
+    videoW: video ? Math.round(video.width) : 0,
+    spotlightH: document.querySelector('.home-spotlight')?.getBoundingClientRect().height,
     overlap,
-    loadingVisible: loading ? getComputedStyle(loading).display !== 'none' : false,
-    iframeSrc: iframe?.getAttribute('src')?.slice(0, 72) || 'missing',
+    bookOverReel,
   }
 })
 report.push(`mobile: ${JSON.stringify(mobileMeta)}`)
