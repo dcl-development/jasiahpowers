@@ -374,169 +374,6 @@ button {
   border: 0;
 }
 
-.intro {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: max(16px, env(safe-area-inset-top)) 24px 24px;
-  pointer-events: auto;
-  background: #f4efe6;
-}
-
-html.intro-pending .intro {
-  display: flex;
-}
-
-.intro[hidden] {
-  display: none !important;
-}
-
-html.intro-reveal .intro {
-  pointer-events: none;
-}
-
-html.intro-pending {
-  overflow: hidden;
-}
-
-html.intro-pending .wordmark,
-html.intro-pending .site-nav,
-html.intro-pending .site-footer,
-html.intro-pending .home > :not(.intro):not(.home-spotlight) {
-  opacity: 0;
-}
-
-html.intro-pending .home-spotlight .home-video {
-  opacity: 0;
-  pointer-events: none;
-}
-
-html.intro-pending .home-book,
-html.intro-flying .home-book {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  width: min(78vw, 420px);
-  aspect-ratio: 528 / 776;
-  margin: 0;
-  transform: translate(-50%, -50%);
-  z-index: 45;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-html.intro-flying .home-book {
-  transform: none;
-}
-
-html.intro-pending .home-book .book-turn,
-html.intro-pending .home-book .book-burst,
-html.intro-flying .home-book .book-turn,
-html.intro-flying .home-book .book-burst {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-html.intro-pending .home-book.intro-measure,
-html.intro-flying .home-book.intro-measure {
-  position: relative !important;
-  left: auto !important;
-  top: auto !important;
-  right: auto !important;
-  bottom: auto !important;
-  width: 100% !important;
-  height: auto !important;
-  max-width: none !important;
-  aspect-ratio: 1 / 1 !important;
-  transform: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  z-index: -1 !important;
-}
-
-@media (max-width: 759px) {
-  html.intro-pending .home-book.intro-measure,
-  html.intro-flying .home-book.intro-measure {
-    position: absolute !important;
-    top: 50%;
-    right: 0;
-    width: 40% !important;
-    max-width: 158px !important;
-  }
-}
-
-html.intro-pending .site-header {
-  background: transparent;
-  border-bottom-color: transparent;
-}
-
-@keyframes intro-content-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-html.intro-settled .site-header {
-  animation: intro-content-in 780ms var(--motion-ease) 40ms both;
-}
-
-html.intro-settled .book-announcement {
-  animation: intro-content-in 780ms var(--motion-ease) 120ms both;
-}
-
-html.intro-landing .home-book,
-html.intro-landing .home-book .book-turn,
-html.intro-landing .home-book .book-burst {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-html.intro-settled .home-video {
-  animation: intro-content-in 900ms var(--motion-ease) 200ms both;
-}
-
-html.intro-settled .home-book {
-  opacity: 1;
-}
-
-html.intro-settled .reel-section {
-  animation: intro-content-in 900ms var(--motion-ease) 400ms both;
-}
-
-html.intro-settled .welcome {
-  animation: intro-content-in 780ms var(--motion-ease) 200ms both;
-}
-
-html.intro-settled .site-footer {
-  animation: intro-content-in 700ms var(--motion-ease) 480ms both;
-}
-
-html.intro-settled .home .motion-reveal {
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.intro-settled .site-header,
-  html.intro-settled .book-announcement,
-  html.intro-settled .home-spotlight,
-  html.intro-settled .reel-section,
-  html.intro-settled .welcome,
-  html.intro-settled .site-footer {
-    animation: none;
-  }
-}
-
 .welcome {
   max-width: 36rem;
   margin-top: 28px;
@@ -823,7 +660,7 @@ html.intro-settled .home .motion-reveal {
   border-block: 1cqw solid #121316;
 }
 
-/* Dimensions follow the actual cover width, including the intro. */
+/* Dimensions follow the actual cover width. */
 .book-top { transform: rotateX(90deg) translateZ(73.485cqw); }
 .book-bottom { transform: rotateX(-90deg) translateZ(73.485cqw); }
 
@@ -1888,33 +1725,6 @@ code {
     transform: none;
   }
 
-  .intro {
-    display: none !important;
-  }
-
-  html.intro-pending {
-    overflow: auto;
-  }
-
-  html.intro-pending .wordmark,
-  html.intro-pending .site-nav,
-  html.intro-pending .site-footer,
-  html.intro-pending .home > :not(.intro):not(.home-spotlight) {
-    opacity: 1;
-  }
-
-  html.intro-pending .home-book,
-  html.intro-flying .home-book {
-    position: static;
-    transform: none;
-    width: auto;
-    aspect-ratio: 1;
-  }
-
-  html.intro-pending .site-header {
-    background: #f4efe6;
-    border-bottom-color: var(--ink);
-  }
 }
 
 .book-page {

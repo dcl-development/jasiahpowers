@@ -53,7 +53,6 @@ export default function HomeFeaturedVideo({ videoId }) {
   const iframeRef = useRef(null)
   const tickRef = useRef(null)
   const autoplayTriedRef = useRef(false)
-  const introWaitRef = useRef(null)
 
   const [ready, setReady] = useState(false)
   const [playerReady, setPlayerReady] = useState(false)
@@ -121,40 +120,18 @@ export default function HomeFeaturedVideo({ videoId }) {
     const player = playerRef.current
     if (!player?.playVideo) return
 
-    const runWhenAllowed = () => {
-      if (shouldSkipAutoplay()) return
-      const shell = shellRef.current
-      if (!shell || !playerRef.current?.playVideo) return
-      if (document.documentElement.classList.contains('intro-pending')) return
+    const shell = shellRef.current
+    if (!shell) return
 
-      const rect = shell.getBoundingClientRect()
-      const inView =
-        rect.bottom > 0 &&
-        rect.top < window.innerHeight &&
-        rect.width > 0 &&
-        rect.height > 0
-      if (!inView) return
+    const rect = shell.getBoundingClientRect()
+    const inView =
+      rect.bottom > 0 &&
+      rect.top < window.innerHeight &&
+      rect.width > 0 &&
+      rect.height > 0
+    if (!inView) return
 
-      startPlayback()
-    }
-
-    if (document.documentElement.classList.contains('intro-pending')) {
-      if (introWaitRef.current) return
-      introWaitRef.current = new MutationObserver(() => {
-        if (!document.documentElement.classList.contains('intro-pending')) {
-          introWaitRef.current?.disconnect()
-          introWaitRef.current = null
-          window.requestAnimationFrame(runWhenAllowed)
-        }
-      })
-      introWaitRef.current.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class'],
-      })
-      return
-    }
-
-    runWhenAllowed()
+    startPlayback()
   }, [shouldSkipAutoplay, startPlayback])
 
   useEffect(() => {
@@ -242,8 +219,6 @@ export default function HomeFeaturedVideo({ videoId }) {
     viewObserver.observe(shell)
 
     return () => {
-      introWaitRef.current?.disconnect()
-      introWaitRef.current = null
       viewObserver.disconnect()
     }
   }, [playerReady, tryAutoplay])
