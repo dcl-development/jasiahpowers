@@ -20,9 +20,6 @@ const recordContext = await browser.newContext({
   viewport: { width: 1280, height: 800 },
   recordVideo: { dir: outDir, size: { width: 1280, height: 800 } },
 })
-await recordContext.addInitScript(() => {
-  sessionStorage.setItem('jp-intro-seen', '1')
-})
 const recordPage = await recordContext.newPage()
 await recordPage.emulateMedia({ reducedMotion: 'no-preference' })
 await recordPage.goto(base, { waitUntil: 'networkidle', timeout: 120000 })
@@ -67,9 +64,6 @@ try {
 const mobileContext = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
-})
-await mobileContext.addInitScript(() => {
-  sessionStorage.setItem('jp-intro-seen', '1')
 })
 const mobilePage = await mobileContext.newPage()
 await mobilePage.emulateMedia({ reducedMotion: 'no-preference' })

@@ -6,8 +6,11 @@ import { MAX_COPIES_PER_ORDER } from '@/lib/bookConstants'
 
 export default function BookCheckout({
   soldOut,
+  paused = false,
   maxQuantity,
   checkoutReady,
+  quantityLabel = '',
+  shippingSummary = '',
 }) {
   const [quantity, setQuantity] = useState(1)
   const [status, setStatus] = useState('idle')
@@ -15,6 +18,7 @@ export default function BookCheckout({
 
   const cappedMax = Math.max(0, Math.min(maxQuantity, MAX_COPIES_PER_ORDER))
   const disabled = soldOut || !checkoutReady || cappedMax < 1 || status === 'loading'
+  const shipping = String(shippingSummary ?? '').trim()
 
   async function onBuy(event) {
     event.preventDefault()
@@ -43,17 +47,13 @@ export default function BookCheckout({
 
   return (
     <form className="book-checkout" onSubmit={onBuy}>
+      {shipping ? (
+        <p className="book-checkout__shipping">{shipping}</p>
+      ) : null}
       <div className="book-checkout__bar">
-        <button
-          className="send motion-press book-checkout__buy"
-          type="submit"
-          disabled={disabled}
-        >
-          {soldOut ? 'Sold out' : status === 'loading' ? 'Redirecting…' : 'Buy'}
-        </button>
         {!soldOut && cappedMax > 0 ? (
           <label className="field book-checkout__field">
-            <span className="visually-hidden">Copies</span>
+            <span className="book-checkout__qty-label">{quantityLabel}</span>
             <select
               name="quantity"
               value={Math.min(quantity, cappedMax)}
@@ -69,6 +69,19 @@ export default function BookCheckout({
             </select>
           </label>
         ) : null}
+        <button
+          className="send motion-press book-checkout__buy"
+          type="submit"
+          disabled={disabled}
+        >
+          {paused
+            ? 'Unavailable'
+            : soldOut
+              ? 'Sold out'
+              : status === 'loading'
+                ? 'Redirecting…'
+                : 'Buy'}
+        </button>
         <BookShare />
       </div>
       {!checkoutReady && !soldOut ? (

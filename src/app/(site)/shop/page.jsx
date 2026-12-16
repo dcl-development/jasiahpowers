@@ -64,9 +64,9 @@ function detailLines(page) {
   return lines
 }
 
-function availabilityNote(inventory) {
+function availabilityNote(inventory, pauseMessage) {
   if (inventory.paused && inventory.remaining > 0) {
-    return 'Sales are paused.'
+    return pauseMessage
   }
   if (inventory.soldOut) {
     return 'Sold out'
@@ -96,13 +96,23 @@ export default async function ShopPage(props) {
   const inventory = await getBookInventoryState()
   const maxQuantity = quantityLimit(inventory.remaining)
   const details = detailLines(page)
-  const availability = availabilityNote(inventory)
+  const availability = availabilityNote(inventory, page.pauseSalesMessage?.trim())
 
   return (
     <article className="book-page">
       <div className="book-product">
         <Reveal className="book-product__media" delay={1}>
-          <BookMedia photos={page.photos} />
+          <BookMedia
+            photos={page.photos}
+            viewer={{
+              mediaViewerRegionLabel: page.mediaViewerRegionLabel,
+              mediaViewerPreviousLabel: page.mediaViewerPreviousLabel,
+              mediaViewerNextLabel: page.mediaViewerNextLabel,
+              mediaViewerOpenCoverLabel: page.mediaViewerOpenCoverLabel,
+              mediaViewerThumbLabel: page.mediaViewerThumbLabel,
+              mediaViewerPageStatus: page.mediaViewerPageStatus,
+            }}
+          />
         </Reveal>
 
         <div className="book-product__info">
@@ -146,8 +156,11 @@ export default async function ShopPage(props) {
                 ) : null}
                 <BookCheckout
                   soldOut={inventory.soldOut}
+                  paused={inventory.paused}
                   maxQuantity={maxQuantity}
                   checkoutReady={bookStripeConfigured()}
+                  quantityLabel={page.mediaViewerQuantityLabel}
+                  shippingSummary={page.shippingSummary}
                 />
               </div>
             </Reveal>

@@ -67,6 +67,14 @@ export type BookPage = {
   startingInventory?: number;
   pauseSales?: boolean;
   seoDescription?: string;
+  pauseSalesMessage?: string;
+  mediaViewerRegionLabel?: string;
+  mediaViewerPreviousLabel?: string;
+  mediaViewerNextLabel?: string;
+  mediaViewerOpenCoverLabel?: string;
+  mediaViewerThumbLabel?: string;
+  mediaViewerPageStatus?: string;
+  mediaViewerQuantityLabel?: string;
 };
 
 export type SanityImageCrop = {
@@ -516,7 +524,7 @@ export type BookHomeAnnouncementQueryResult = {
 
 // Source: ../src/lib/queries.ts
 // Variable: bookPageQuery
-// Query: *[_type == "bookPage"][0]{  title,  description,  photos[]{    image,    alt  },  priceLabel,  supportEmail,  shippingSummary,  refundSummary,  startingInventory,  pauseSales,  seoDescription}
+// Query: *[_type == "bookPage"][0]{  title,  description,  photos[]{    image,    alt  },  priceLabel,  supportEmail,  shippingSummary,  refundSummary,  startingInventory,  pauseSales,  pauseSalesMessage,  seoDescription,  mediaViewerRegionLabel,  mediaViewerPreviousLabel,  mediaViewerNextLabel,  mediaViewerOpenCoverLabel,  mediaViewerThumbLabel,  mediaViewerPageStatus,  mediaViewerQuantityLabel}
 export type BookPageQueryResult = {
   title: string | null;
   description: Array<{
@@ -553,7 +561,15 @@ export type BookPageQueryResult = {
   refundSummary: string | null;
   startingInventory: number | null;
   pauseSales: boolean | null;
+  pauseSalesMessage: string | null;
   seoDescription: string | null;
+  mediaViewerRegionLabel: string | null;
+  mediaViewerPreviousLabel: string | null;
+  mediaViewerNextLabel: string | null;
+  mediaViewerOpenCoverLabel: string | null;
+  mediaViewerThumbLabel: string | null;
+  mediaViewerPageStatus: string | null;
+  mediaViewerQuantityLabel: string | null;
 } | null;
 
 // Source: ../src/lib/queries.ts
@@ -599,7 +615,7 @@ declare global {
     '*[_type == "photoGallery"][0]': PhotoGalleryQueryResult;
     '*[_type == "homePage"][0]{\n  featuredVideo,\n  welcomeMessage,\n  "featuredProjects": featuredProjects[]->{\n    _id,\n    name,\n    slug,\n    bio,\n    images\n  }\n}': HomePageQueryResult;
     '*[_type == "bookPage"][0]{\n  showHomeAnnouncement,\n  homeAnnouncementText\n}': BookHomeAnnouncementQueryResult;
-    '*[_type == "bookPage"][0]{\n  title,\n  description,\n  photos[]{\n    image,\n    alt\n  },\n  priceLabel,\n  supportEmail,\n  shippingSummary,\n  refundSummary,\n  startingInventory,\n  pauseSales,\n  seoDescription\n}': BookPageQueryResult;
+    '*[_type == "bookPage"][0]{\n  title,\n  description,\n  photos[]{\n    image,\n    alt\n  },\n  priceLabel,\n  supportEmail,\n  shippingSummary,\n  refundSummary,\n  startingInventory,\n  pauseSales,\n  pauseSalesMessage,\n  seoDescription,\n  mediaViewerRegionLabel,\n  mediaViewerPreviousLabel,\n  mediaViewerNextLabel,\n  mediaViewerOpenCoverLabel,\n  mediaViewerThumbLabel,\n  mediaViewerPageStatus,\n  mediaViewerQuantityLabel\n}': BookPageQueryResult;
     '*[_type == "bookPage"][0]{\n  _id,\n  startingInventory,\n  pauseSales\n}': BookPageInventoryQueryResult;
     '*[_type == "siteSettings"][0]{\n  title,\n  contactEmail,\n  musicLink,\n  youtubePlaylist,\n  bookingTypes,\n  seoDescription,\n  shareImage,\n  socialLinks\n}': SiteSettingsQueryResult;
   }
