@@ -544,13 +544,91 @@ html.intro-pending.intro-reveal .site-header {
 }
 
 .home-video {
-  width: calc(100% + (2 * var(--gutter)));
-  margin-left: calc(-1 * var(--gutter));
+  width: 100%;
   margin-top: 28px;
+  padding: 0 var(--gutter);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.home-video .kicker {
-  margin: 0 0 12px var(--gutter);
+@media (prefers-reduced-motion: no-preference) {
+  .home-video-float {
+    animation: home-video-float 5.5s ease-in-out infinite;
+  }
+}
+
+@keyframes home-video-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(3px, -10px, 0);
+  }
+  70% {
+    transform: translate3d(-2px, -6px, 0);
+  }
+}
+
+.home-video-float {
+  width: 100%;
+  max-width: min(640px, 100%);
+  filter: drop-shadow(0 14px 22px rgba(17, 17, 17, 0.18));
+}
+
+.home-video-award {
+  position: relative;
+  padding: clamp(10px, 2.5vw, 16px);
+  border-radius: 28px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0) 42%
+    ),
+  url(/grain.png) repeat,
+  linear-gradient(
+      168deg,
+      #e8d48b 0%,
+      #c9a227 28%,
+      #a67c00 58%,
+      #7a5a12 100%
+    );
+  background-blend-mode: overlay, multiply, normal;
+  box-shadow:
+    0 10px 0 #5c4510,
+    0 18px 32px rgba(17, 17, 17, 0.2),
+    inset 0 2px 1px rgba(255, 248, 220, 0.85),
+    inset 0 -4px 8px rgba(60, 40, 8, 0.45);
+}
+
+.home-video-award::before {
+  content: '';
+  position: absolute;
+  inset: clamp(6px, 1.5vw, 10px);
+  border-radius: 22px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.home-video-embed {
+  position: relative;
+  z-index: 1;
+  border-radius: 18px;
+  overflow: hidden;
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(17, 17, 17, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+@media (min-width: 800px) {
+  .home-video-float {
+    max-width: min(720px, 88%);
+  }
 }
 
 .video-frame {

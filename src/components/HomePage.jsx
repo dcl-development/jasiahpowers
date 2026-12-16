@@ -27,7 +27,7 @@ export default function HomePage({
         </Reveal>
       ) : null}
       <Reveal as="section" className="reel-section" delay={1}>
-        <p className="kicker">Featured work</p>
+        <h2 className="visually-hidden">Featured work</h2>
         {projects?.length ? (
           <FeaturedReel projects={projects} />
         ) : (
@@ -35,15 +35,19 @@ export default function HomePage({
         )}
       </Reveal>
       <Reveal as="section" className="home-video" delay={2}>
-        <p className="kicker">Video</p>
-        <div className="video-frame">
-          <iframe
-            src={`https://www.youtube.com/embed/${videoId}?rel=0`}
-            title="YouTube video player"
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+        <h2 className="visually-hidden">Video</h2>
+        <div className="home-video-float">
+          <div className="home-video-award">
+            <div className="video-frame home-video-embed">
+              <iframe
+                src={`https://www.youtube.com/embed/${videoId}?rel=0`}
+                title="YouTube video player"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
         </div>
       </Reveal>
     </div>
