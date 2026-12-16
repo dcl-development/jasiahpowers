@@ -1,7 +1,6 @@
 import HomeFeaturedVideo from '@/components/HomeFeaturedVideo'
 import HomeBook from '@/components/book/HomeBook'
 import BookHomeAnnouncement from '@/components/book/BookHomeAnnouncement'
-import HomeIntro from '@/components/HomeIntro'
 import FeaturedReel from '@/components/projects/FeaturedReel'
 import Reveal from '@/components/motion/Reveal'
 
@@ -21,7 +20,6 @@ export default function HomePage({
         enabled={showAnnouncement}
         announcementText={announcementText}
       />
-      <HomeIntro />
       <h1 className="visually-hidden">{title}</h1>
       {message ? (
         <Reveal>
