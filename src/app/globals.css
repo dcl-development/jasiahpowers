@@ -676,6 +676,12 @@ button {
   place-items: center;
 }
 
+.home-book > .book-turn,
+.home-book > .book-burst-sync {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 @media (max-width: 759px) {
   .home-spotlight {
     position: relative;
@@ -714,26 +720,19 @@ button {
   }
 
   .home-spotlight > .home-book .book-turn,
-  .home-spotlight > .home-book .book-burst {
+  .home-spotlight > .home-book .book-burst,
+  .home-spotlight > .home-book .book-burst-sync .book-burst {
     pointer-events: auto;
   }
 
-  .home-spotlight .book-turn {
+  .home-spotlight .book-turn,
+  .home-spotlight .book-burst-sync {
     position: absolute;
     right: 0;
     bottom: 2%;
     left: auto;
     top: auto;
     width: 82%;
-  }
-
-  .home-spotlight .book-burst {
-    z-index: 6;
-    left: -8%;
-    right: auto;
-    bottom: 0;
-    top: auto;
-    width: 40%;
   }
 
   .home-spotlight .book-burst__bob {
@@ -781,20 +780,60 @@ button {
   width: 52%;
   aspect-ratio: 528 / 776;
   container-type: inline-size;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
+  overflow: visible;
   perspective: 240cqw;
+  transform-style: preserve-3d;
 }
 
-.book-idle, .book-solid, .book-solid > span {
+.book-turn > .book-idle {
   position: absolute;
   inset: 0;
 }
 
-.book-idle, .book-solid {
+.home-book > .book-burst-sync {
+  position: relative;
+  z-index: 8;
+  right: 6%;
+  bottom: 3%;
+  width: 52%;
+  aspect-ratio: 528 / 776;
+  transform-style: flat;
+  pointer-events: none;
+}
+
+.book-flip {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.book-volume,
+.book-idle,
+.book-solid,
+.book-solid > span {
+  position: absolute;
+  inset: 0;
+}
+
+.book-volume,
+.book-idle,
+.book-solid {
   transform-style: preserve-3d;
+}
+
+.home-book .book-burst-motion.book-idle {
+  transform-style: flat;
+}
+
+.home-book .book-burst-motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .book-idle {
@@ -851,21 +890,45 @@ button {
 .book-burst {
   --burst-star: polygon(50% 0%, 59% 11%, 72% 5%, 75% 19%, 89% 19%, 86% 33%, 99% 39%, 90% 50%, 99% 61%, 86% 67%, 89% 81%, 75% 81%, 72% 95%, 59% 89%, 50% 100%, 41% 89%, 28% 95%, 25% 81%, 11% 81%, 14% 67%, 1% 61%, 10% 50%, 1% 39%, 14% 33%, 11% 19%, 25% 19%, 28% 5%, 41% 11%);
   position: absolute;
-  right: 0;
-  top: 6%;
-  width: 37%;
-  aspect-ratio: 1;
   display: block;
-  perspective: 160cqw;
   color: #17120a;
-  z-index: 5;
+  pointer-events: auto;
+}
+
+.home-book .book-burst-sync .book-burst {
+  transform-style: flat;
+  perspective: none;
+  pointer-events: auto;
+}
+
+@media (max-width: 759px) {
+  .home-spotlight .home-book .book-burst {
+    top: auto;
+    right: auto;
+    left: -26cqw;
+    bottom: -18cqw;
+    width: 40cqw;
+  }
+}
+
+/* Burst placement matches main via home-book container units (cqw). */
+.home-book .book-burst {
+  top: -1.5cqw;
+  left: 44cqw;
+  right: auto;
+  bottom: auto;
+  width: 37cqw;
+  aspect-ratio: 1;
 }
 
 .book-burst__bob {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
   transform: rotateZ(-12deg) rotateX(7deg) rotateY(-16deg);
+}
+
+.home-book .book-burst-motion .book-burst__bob {
+  transform-style: flat;
 }
 
 .book-burst__layer,
@@ -1025,18 +1088,10 @@ button {
     animation-delay: -1.1s;
   }
 
-  .book-burst__bob {
-    --idle-yaw-a: -17deg;
-    --idle-yaw-b: 13deg;
-    --idle-roll-a: -12deg;
-    --idle-roll-b: -8deg;
-    --idle-pitch-a: 8deg;
-    --idle-pitch-b: 4deg;
-    animation: collectible-idle 5.6s ease-in-out infinite;
-    animation-delay: -1.6s;
-  }
-
-  .book-burst:focus-visible .book-burst__bob {
+  .home-video:focus-within .home-video-tilt,
+  .home-book:has(.book-burst:focus-visible) .book-idle,
+  .home-book:has(.book-burst:focus-visible) .book-burst-motion,
+  .home-book:has(.book-flip:focus-visible) .book-idle {
     animation-play-state: paused;
   }
 
