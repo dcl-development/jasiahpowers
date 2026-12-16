@@ -34,6 +34,7 @@ function loadYouTubeApi() {
 function embedQuery(videoId, origin) {
   const params = new URLSearchParams({
     enablejsapi: '1',
+    autoplay: '1',
     controls: '0',
     rel: '0',
     iv_load_policy: '3',
@@ -52,8 +53,10 @@ export default function HomeFeaturedVideo({ videoId }) {
   const iframeRef = useRef(null)
   const tickRef = useRef(null)
   const autoplayTriedRef = useRef(false)
+  const introWaitRef = useRef(null)
 
   const [ready, setReady] = useState(false)
+  const [playerReady, setPlayerReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(true)
   const [duration, setDuration] = useState(0)
@@ -94,31 +97,65 @@ export default function HomeFeaturedVideo({ videoId }) {
   }, [stopTick, syncTime])
 
   const shouldSkipAutoplay = useCallback(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true
-    const connection = navigator.connection
-    if (!connection) return false
-    if (connection.saveData) return true
-    const slow = ['slow-2g', '2g'].includes(connection.effectiveType || '')
-    return slow
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
   }, [])
 
   const markShellReady = useCallback(() => {
     setReady(true)
   }, [])
 
-  const tryAutoplay = useCallback(() => {
-    if (autoplayTriedRef.current || shouldSkipAutoplay()) return
+  const startPlayback = useCallback(() => {
     const player = playerRef.current
-    if (!player?.playVideo) return
-    if (document.documentElement.classList.contains('intro-pending')) return
-
+    if (!player?.playVideo || autoplayTriedRef.current) return false
     autoplayTriedRef.current = true
     player.mute()
     setMuted(true)
     window.requestAnimationFrame(() => {
       player.playVideo()
     })
-  }, [shouldSkipAutoplay])
+    return true
+  }, [])
+
+  const tryAutoplay = useCallback(() => {
+    if (shouldSkipAutoplay()) return
+    const player = playerRef.current
+    if (!player?.playVideo) return
+
+    const runWhenAllowed = () => {
+      if (shouldSkipAutoplay()) return
+      const shell = shellRef.current
+      if (!shell || !playerRef.current?.playVideo) return
+      if (document.documentElement.classList.contains('intro-pending')) return
+
+      const rect = shell.getBoundingClientRect()
+      const inView =
+        rect.bottom > 0 &&
+        rect.top < window.innerHeight &&
+        rect.width > 0 &&
+        rect.height > 0
+      if (!inView) return
+
+      startPlayback()
+    }
+
+    if (document.documentElement.classList.contains('intro-pending')) {
+      if (introWaitRef.current) return
+      introWaitRef.current = new MutationObserver(() => {
+        if (!document.documentElement.classList.contains('intro-pending')) {
+          introWaitRef.current?.disconnect()
+          introWaitRef.current = null
+          window.requestAnimationFrame(runWhenAllowed)
+        }
+      })
+      introWaitRef.current.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+      return
+    }
+
+    runWhenAllowed()
+  }, [shouldSkipAutoplay, startPlayback])
 
   useEffect(() => {
     let cancelled = false
@@ -146,6 +183,7 @@ export default function HomeFeaturedVideo({ videoId }) {
               event.target.mute()
               setMuted(true)
               setReady(true)
+              setPlayerReady(true)
             },
             onStateChange: (event) => {
               if (cancelled) return
@@ -179,6 +217,7 @@ export default function HomeFeaturedVideo({ videoId }) {
       stopTick()
       if (player?.destroy) player.destroy()
       playerRef.current = null
+      setPlayerReady(false)
     }
   }, [videoId, embedSrc, startTick, stopTick, syncTime])
 
@@ -188,46 +227,26 @@ export default function HomeFeaturedVideo({ videoId }) {
   }, [videoId, markShellReady])
 
   useEffect(() => {
-    if (!ready) return undefined
+    if (!playerReady) return undefined
+    tryAutoplay()
+
     const shell = shellRef.current
     if (!shell) return undefined
 
-    let introObserver
-    let viewObserver
-
-    const watchView = () => {
-      viewObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries[0]?.isIntersecting) {
-            tryAutoplay()
-            viewObserver?.disconnect()
-          }
-        },
-        { threshold: 0.35 },
-      )
-      viewObserver.observe(shell)
-    }
-
-    if (document.documentElement.classList.contains('intro-pending')) {
-      introObserver = new MutationObserver(() => {
-        if (!document.documentElement.classList.contains('intro-pending')) {
-          introObserver?.disconnect()
-          watchView()
-        }
-      })
-      introObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class'],
-      })
-    } else {
-      watchView()
-    }
+    const viewObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) tryAutoplay()
+      },
+      { threshold: 0.12 },
+    )
+    viewObserver.observe(shell)
 
     return () => {
-      introObserver?.disconnect()
-      viewObserver?.disconnect()
+      introWaitRef.current?.disconnect()
+      introWaitRef.current = null
+      viewObserver.disconnect()
     }
-  }, [ready, tryAutoplay])
+  }, [playerReady, tryAutoplay])
 
   const togglePlay = useCallback(() => {
     const player = playerRef.current
