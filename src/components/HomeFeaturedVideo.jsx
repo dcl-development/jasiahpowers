@@ -327,14 +327,6 @@ export default function HomeFeaturedVideo({ videoId }) {
         onKeyDown={onShieldKeyDown}
       />
       <div className="home-video-player__chrome" role="group" aria-label="Video controls">
-        <button
-          type="button"
-          className="home-video-player__btn"
-          onClick={togglePlay}
-          aria-label={playing ? 'Pause' : 'Play'}
-        >
-          {playing ? 'Pause' : 'Play'}
-        </button>
         <label className="visually-hidden" htmlFor={progressId}>
           Seek
         </label>
@@ -352,48 +344,74 @@ export default function HomeFeaturedVideo({ videoId }) {
           aria-label="Seek"
           onChange={onSeek}
         />
-        <span className="home-video-player__time" aria-live="off">
-          {formatTime(current)} / {formatTime(duration)}
-        </span>
-        <button
-          type="button"
-          className="home-video-player__btn"
-          onClick={toggleMute}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? 'Unmute' : 'Mute'}
-        </button>
-        <label className="visually-hidden" htmlFor={volumeId}>
-          Volume
-        </label>
-        <input
-          id={volumeId}
-          className="home-video-player__volume"
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={muted ? 0 : volume}
-          aria-label="Volume"
-          onChange={onVolume}
-        />
-        <button
-          type="button"
-          className="home-video-player__btn"
-          onClick={toggleFullscreen}
-          aria-label="Fullscreen"
-        >
-          Fullscreen
-        </button>
-        <a
-          className="home-video-player__yt"
-          href={`https://www.youtube.com/watch?v=${videoId}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Watch on YouTube"
-        >
-          YouTube
-        </a>
+        <div className="home-video-player__toolbar">
+          <button
+            type="button"
+            className="home-video-player__btn home-video-player__btn--play"
+            onClick={togglePlay}
+            aria-label={playing ? 'Pause' : 'Play'}
+          >
+            <span className="home-video-player__glyph" aria-hidden="true">
+              {playing ? '❚❚' : '▶'}
+            </span>
+            <span className="home-video-player__btn-label">
+              {playing ? 'Pause' : 'Play'}
+            </span>
+          </button>
+          <span className="home-video-player__time" aria-live="off">
+            {formatTime(current)} / {formatTime(duration)}
+          </span>
+          <button
+            type="button"
+            className="home-video-player__btn home-video-player__btn--mute"
+            onClick={toggleMute}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+          >
+            <span className="home-video-player__glyph" aria-hidden="true">
+              {muted ? '🔇' : '🔊'}
+            </span>
+            <span className="home-video-player__btn-label">
+              {muted ? 'Unmute' : 'Mute'}
+            </span>
+          </button>
+          <label className="visually-hidden" htmlFor={volumeId}>
+            Volume
+          </label>
+          <input
+            id={volumeId}
+            className="home-video-player__volume"
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={muted ? 0 : volume}
+            aria-label="Volume"
+            onChange={onVolume}
+          />
+          <button
+            type="button"
+            className="home-video-player__btn home-video-player__btn--fs"
+            onClick={toggleFullscreen}
+            aria-label="Fullscreen"
+          >
+            <span className="home-video-player__glyph" aria-hidden="true">
+              ⛶
+            </span>
+            <span className="home-video-player__btn-label">Fullscreen</span>
+          </button>
+          <a
+            className="home-video-player__yt"
+            href={`https://www.youtube.com/watch?v=${videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Watch on YouTube"
+          >
+            <span className="home-video-player__yt-mark" aria-hidden="true">
+              ▶
+            </span>
+            <span className="home-video-player__yt-text">YouTube</span>
+          </a>
+        </div>
       </div>
     </div>
   )
