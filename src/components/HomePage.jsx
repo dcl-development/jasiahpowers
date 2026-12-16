@@ -1,3 +1,5 @@
+import HomeFeaturedVideo from '@/components/HomeFeaturedVideo'
+import HomeBook from '@/components/book/HomeBook'
 import BookHomeAnnouncement from '@/components/book/BookHomeAnnouncement'
 import HomeIntro from '@/components/HomeIntro'
 import FeaturedReel from '@/components/projects/FeaturedReel'
@@ -19,32 +21,45 @@ export default function HomePage({
         enabled={showAnnouncement}
         announcementText={announcementText}
       />
-      <HomeIntro title={title} />
+      <HomeIntro />
       <h1 className="visually-hidden">{title}</h1>
       {message ? (
         <Reveal>
           <p className="welcome">{message}</p>
         </Reveal>
       ) : null}
-      <Reveal as="section" className="reel-section" delay={1}>
-        <p className="kicker">Featured work</p>
+      <div className="home-spotlight">
+        <Reveal as="section" className="home-video" delay={1}>
+          <h2 className="visually-hidden">Video</h2>
+          <div className="home-video-float">
+            <div className="home-video-tilt">
+              <div className="home-video-plaque">
+                {Array.from({ length: 14 }, (_, index) => (
+                  <span
+                    key={index}
+                    className="home-video-depth"
+                    style={{ '--depth-layer': index + 1 }}
+                    aria-hidden="true"
+                  />
+                ))}
+                <div className="home-video-award">
+                  <HomeFeaturedVideo videoId={videoId} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+        <Reveal as="section" className="home-book" delay={2}>
+          <HomeBook />
+        </Reveal>
+      </div>
+      <Reveal as="section" className="reel-section" delay={3}>
+        <h2 className="visually-hidden">Featured work</h2>
         {projects?.length ? (
           <FeaturedReel projects={projects} />
         ) : (
           <p className="detail__empty">No projects yet.</p>
         )}
-      </Reveal>
-      <Reveal as="section" className="home-video" delay={2}>
-        <p className="kicker">Video</p>
-        <div className="video-frame">
-          <iframe
-            src={`https://www.youtube.com/embed/${videoId}?rel=0`}
-            title="YouTube video player"
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
       </Reveal>
     </div>
   )
