@@ -1,3 +1,4 @@
+import HomeFeaturedVideo from '@/components/HomeFeaturedVideo'
 import HomeBook from '@/components/book/HomeBook'
 import BookHomeAnnouncement from '@/components/book/BookHomeAnnouncement'
 import HomeIntro from '@/components/HomeIntro'
@@ -36,15 +37,7 @@ export default function HomePage({
                 <span className="home-video-edge home-video-edge--left" aria-hidden="true" />
                 <span className="home-video-edge home-video-edge--right" aria-hidden="true" />
                 <div className="home-video-award">
-                  <div className="video-frame home-video-embed">
-                    <iframe
-                      src={`https://www.youtube.com/embed/${videoId}?rel=0`}
-                      title="YouTube video player"
-                      loading="lazy"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
+                  <HomeFeaturedVideo videoId={videoId} />
                 </div>
               </div>
             </div>

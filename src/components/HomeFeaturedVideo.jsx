@@ -1,0 +1,291 @@
+'use client'
+
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+
+function formatTime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0))
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
+let youtubeApiPromise
+
+function loadYouTubeApi() {
+  if (typeof window === 'undefined') return Promise.resolve()
+  if (window.YT?.Player) return Promise.resolve()
+  if (youtubeApiPromise) return youtubeApiPromise
+
+  youtubeApiPromise = new Promise((resolve) => {
+    const previous = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      previous?.()
+      resolve()
+    }
+    const script = document.createElement('script')
+    script.src = 'https://www.youtube.com/iframe_api'
+    script.async = true
+    document.head.appendChild(script)
+  })
+
+  return youtubeApiPromise
+}
+
+export default function HomeFeaturedVideo({ videoId }) {
+  const shellRef = useRef(null)
+  const hostRef = useRef(null)
+  const playerRef = useRef(null)
+  const tickRef = useRef(null)
+
+  const [ready, setReady] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [duration, setDuration] = useState(0)
+  const [current, setCurrent] = useState(0)
+  const [volume, setVolume] = useState(100)
+  const [videoTitle, setVideoTitle] = useState('YouTube video')
+
+  const progressId = useId()
+  const volumeId = useId()
+
+  const stopTick = useCallback(() => {
+    if (tickRef.current) {
+      window.clearInterval(tickRef.current)
+      tickRef.current = null
+    }
+  }, [])
+
+  const syncTime = useCallback(() => {
+    const player = playerRef.current
+    if (!player?.getCurrentTime) return
+    setCurrent(player.getCurrentTime() || 0)
+    const nextDuration = player.getDuration?.() || 0
+    if (nextDuration > 0) setDuration(nextDuration)
+  }, [])
+
+  const startTick = useCallback(() => {
+    stopTick()
+    tickRef.current = window.setInterval(syncTime, 400)
+  }, [stopTick, syncTime])
+
+  useEffect(() => {
+    let cancelled = false
+    let player
+
+    async function mount() {
+      if (!videoId || !hostRef.current) return
+      await loadYouTubeApi()
+      if (cancelled || !hostRef.current) return
+
+      player = new window.YT.Player(hostRef.current, {
+        videoId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          rel: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (event) => {
+            if (cancelled) return
+            playerRef.current = event.target
+            const nextDuration = event.target.getDuration?.() || 0
+            if (nextDuration > 0) setDuration(nextDuration)
+            const level = event.target.getVolume?.()
+            if (typeof level === 'number') setVolume(level)
+            const data = event.target.getVideoData?.()
+            if (data?.title) setVideoTitle(data.title)
+            setReady(true)
+          },
+          onStateChange: (event) => {
+            if (cancelled) return
+            const state = event.data
+            if (state === window.YT.PlayerState.PLAYING) {
+              setPlaying(true)
+              startTick()
+            } else if (
+              state === window.YT.PlayerState.PAUSED ||
+              state === window.YT.PlayerState.ENDED
+            ) {
+              setPlaying(false)
+              stopTick()
+              syncTime()
+            }
+          },
+        },
+      })
+    }
+
+    mount()
+
+    return () => {
+      cancelled = true
+      stopTick()
+      if (player?.destroy) player.destroy()
+      playerRef.current = null
+    }
+  }, [videoId, startTick, stopTick, syncTime])
+
+  const togglePlay = useCallback(() => {
+    const player = playerRef.current
+    if (!player) return
+    if (playing) {
+      player.pauseVideo()
+    } else {
+      player.playVideo()
+    }
+  }, [playing])
+
+  const onShieldClick = (event) => {
+    event.stopPropagation()
+    togglePlay()
+  }
+
+  const onShieldKeyDown = (event) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault()
+      togglePlay()
+    }
+  }
+
+  const onSeek = (event) => {
+    const value = Number(event.target.value)
+    setCurrent(value)
+    const player = playerRef.current
+    if (player?.seekTo) player.seekTo(value, true)
+  }
+
+  const onVolume = (event) => {
+    const value = Number(event.target.value)
+    setVolume(value)
+    const player = playerRef.current
+    if (!player) return
+    player.setVolume(value)
+    if (value > 0 && muted) {
+      player.unMute()
+      setMuted(false)
+    }
+  }
+
+  const toggleMute = () => {
+    const player = playerRef.current
+    if (!player) return
+    if (muted) {
+      player.unMute()
+      if (volume === 0) {
+        player.setVolume(70)
+        setVolume(70)
+      }
+      setMuted(false)
+    } else {
+      player.mute()
+      setMuted(true)
+    }
+  }
+
+  const toggleFullscreen = async () => {
+    const shell = shellRef.current
+    if (!shell) return
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen()
+      } else {
+        await shell.requestFullscreen()
+      }
+    } catch {
+      /* unsupported */
+    }
+  }
+
+  return (
+    <div
+      ref={shellRef}
+      className="video-frame home-video-embed home-video-player"
+    >
+      <div className="home-video-player__host" ref={hostRef} />
+      {!ready ? <div className="home-video-player__loading" aria-hidden="true" /> : null}
+      <button
+        type="button"
+        className="home-video-player__shield"
+        aria-label={playing ? `Pause ${videoTitle}` : `Play ${videoTitle}`}
+        onClick={onShieldClick}
+        onKeyDown={onShieldKeyDown}
+      />
+      <div className="home-video-player__chrome" role="group" aria-label="Video controls">
+        <button
+          type="button"
+          className="home-video-player__btn"
+          onClick={togglePlay}
+          aria-label={playing ? 'Pause' : 'Play'}
+        >
+          {playing ? 'Pause' : 'Play'}
+        </button>
+        <label className="visually-hidden" htmlFor={progressId}>
+          Seek
+        </label>
+        <input
+          id={progressId}
+          className="home-video-player__progress"
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={1}
+          value={Math.min(current, duration || 0)}
+          aria-valuemin={0}
+          aria-valuemax={duration || 0}
+          aria-valuenow={Math.floor(current)}
+          aria-label="Seek"
+          onChange={onSeek}
+        />
+        <span className="home-video-player__time" aria-live="off">
+          {formatTime(current)} / {formatTime(duration)}
+        </span>
+        <button
+          type="button"
+          className="home-video-player__btn"
+          onClick={toggleMute}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+        >
+          {muted ? 'Unmute' : 'Mute'}
+        </button>
+        <label className="visually-hidden" htmlFor={volumeId}>
+          Volume
+        </label>
+        <input
+          id={volumeId}
+          className="home-video-player__volume"
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={muted ? 0 : volume}
+          aria-label="Volume"
+          onChange={onVolume}
+        />
+        <button
+          type="button"
+          className="home-video-player__btn"
+          onClick={toggleFullscreen}
+          aria-label="Fullscreen"
+        >
+          Fullscreen
+        </button>
+        <a
+          className="home-video-player__yt"
+          href={`https://www.youtube.com/watch?v=${videoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Watch on YouTube"
+        >
+          YouTube
+        </a>
+      </div>
+    </div>
+  )
+}
