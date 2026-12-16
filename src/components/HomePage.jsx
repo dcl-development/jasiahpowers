@@ -34,6 +34,7 @@ export default function HomePage({
           <div className="home-video-float">
             <div className="home-video-tilt">
               <div className="home-video-plaque">
+                <span className="home-video-slab home-video-slab--back" aria-hidden="true" />
                 <span className="home-video-edge home-video-edge--left" aria-hidden="true" />
                 <span className="home-video-edge home-video-edge--right" aria-hidden="true" />
                 <span className="home-video-edge home-video-edge--top" aria-hidden="true" />

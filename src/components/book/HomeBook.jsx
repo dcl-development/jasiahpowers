@@ -67,10 +67,9 @@ export default function HomeBook() {
           <span className="book-burst__tilt">
             <span className="book-burst__plaque">
               <span className="book-burst__shadow" aria-hidden="true" />
-              <span className="book-burst__edge book-burst__edge--left" aria-hidden="true" />
-              <span className="book-burst__edge book-burst__edge--right" aria-hidden="true" />
-              <span className="book-burst__edge book-burst__edge--top" aria-hidden="true" />
-              <span className="book-burst__edge book-burst__edge--bottom" aria-hidden="true" />
+              <span className="book-burst__layer book-burst__layer--3" aria-hidden="true" />
+              <span className="book-burst__layer book-burst__layer--2" aria-hidden="true" />
+              <span className="book-burst__layer book-burst__layer--1" aria-hidden="true" />
               <span className="book-burst__face">
                 <span className="book-burst__label">
                   Book

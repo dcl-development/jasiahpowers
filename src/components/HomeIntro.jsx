@@ -80,19 +80,26 @@ export default function HomeIntro() {
       teardownListeners()
       clearFlyStyles(book)
       root.classList.remove('intro-reveal')
-      if (overlay) overlay.hidden = true
 
       const motionOk = animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (motionOk) {
-        root.classList.add('intro-settled')
-        requestAnimationFrame(() => {
-          root.classList.remove('intro-pending')
-        })
+        root.classList.add('intro-landing', 'intro-settled')
+        root.classList.remove('intro-pending')
+        if (overlay) {
+          overlay.style.transition = 'opacity 420ms var(--motion-ease)'
+          overlay.style.opacity = '0'
+          window.setTimeout(() => {
+            overlay.hidden = true
+            overlay.style.transition = ''
+            overlay.style.opacity = ''
+          }, 440)
+        }
         window.setTimeout(() => {
-          root.classList.remove('intro-settled')
-        }, 1600)
+          root.classList.remove('intro-settled', 'intro-landing')
+        }, 1700)
       } else {
         root.classList.remove('intro-pending')
+        if (overlay) overlay.hidden = true
       }
     }
 

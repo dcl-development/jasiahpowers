@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 function formatTime(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0))
@@ -31,10 +31,25 @@ function loadYouTubeApi() {
   return youtubeApiPromise
 }
 
+function embedQuery(videoId, origin) {
+  const params = new URLSearchParams({
+    enablejsapi: '1',
+    controls: '0',
+    rel: '0',
+    iv_load_policy: '3',
+    modestbranding: '1',
+    playsinline: '1',
+    mute: '1',
+  })
+  if (origin) params.set('origin', origin)
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`
+}
+
 export default function HomeFeaturedVideo({ videoId }) {
   const shellRef = useRef(null)
   const hostRef = useRef(null)
   const playerRef = useRef(null)
+  const iframeRef = useRef(null)
   const tickRef = useRef(null)
   const autoplayTriedRef = useRef(false)
 
@@ -48,6 +63,15 @@ export default function HomeFeaturedVideo({ videoId }) {
 
   const progressId = useId()
   const volumeId = useId()
+
+  const embedSrc = useMemo(() => {
+    if (!videoId) return ''
+    const origin =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : process.env.NEXT_PUBLIC_SITE_URL || ''
+    return embedQuery(videoId, origin)
+  }, [videoId])
 
   const stopTick = useCallback(() => {
     if (tickRef.current) {
@@ -87,7 +111,6 @@ export default function HomeFeaturedVideo({ videoId }) {
     autoplayTriedRef.current = true
     player.mute()
     setMuted(true)
-  // Attempt after a tick so mute is applied before play.
     window.requestAnimationFrame(() => {
       player.playVideo()
     })
@@ -98,57 +121,51 @@ export default function HomeFeaturedVideo({ videoId }) {
     let player
 
     async function mount() {
-      if (!videoId || !hostRef.current) return
-      await loadYouTubeApi()
-      if (cancelled || !hostRef.current) return
+      const iframe = iframeRef.current
+      if (!videoId || !iframe) return
 
-      player = new window.YT.Player(hostRef.current, {
-        host: 'https://www.youtube-nocookie.com',
-        videoId,
-        width: '100%',
-        height: '100%',
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          rel: 0,
-          iv_load_policy: 3,
-          modestbranding: 1,
-          playsinline: 1,
-          enablejsapi: 1,
-          origin: window.location.origin,
-          widget_referrer: window.location.origin,
-        },
-        events: {
-          onReady: (event) => {
-            if (cancelled) return
-            playerRef.current = event.target
-            const nextDuration = event.target.getDuration?.() || 0
-            if (nextDuration > 0) setDuration(nextDuration)
-            const level = event.target.getVolume?.()
-            if (typeof level === 'number') setVolume(level)
-            const data = event.target.getVideoData?.()
-            if (data?.title) setVideoTitle(data.title)
-            event.target.mute()
-            setMuted(true)
-            setReady(true)
+      await loadYouTubeApi()
+      if (cancelled || !iframe) return
+
+      try {
+        player = new window.YT.Player(iframe, {
+          events: {
+            onReady: (event) => {
+              if (cancelled) return
+              playerRef.current = event.target
+              const nextDuration = event.target.getDuration?.() || 0
+              if (nextDuration > 0) setDuration(nextDuration)
+              const level = event.target.getVolume?.()
+              if (typeof level === 'number') setVolume(level)
+              const data = event.target.getVideoData?.()
+              if (data?.title) setVideoTitle(data.title)
+              event.target.mute()
+              setMuted(true)
+              setReady(true)
+            },
+            onStateChange: (event) => {
+              if (cancelled) return
+              const state = event.data
+              if (state === window.YT.PlayerState.PLAYING) {
+                setPlaying(true)
+                startTick()
+              } else if (
+                state === window.YT.PlayerState.PAUSED ||
+                state === window.YT.PlayerState.ENDED
+              ) {
+                setPlaying(false)
+                stopTick()
+                syncTime()
+              }
+            },
+            onError: () => {
+              if (!cancelled) setReady(true)
+            },
           },
-          onStateChange: (event) => {
-            if (cancelled) return
-            const state = event.data
-            if (state === window.YT.PlayerState.PLAYING) {
-              setPlaying(true)
-              startTick()
-            } else if (
-              state === window.YT.PlayerState.PAUSED ||
-              state === window.YT.PlayerState.ENDED
-            ) {
-              setPlaying(false)
-              stopTick()
-              syncTime()
-            }
-          },
-        },
-      })
+        })
+      } catch {
+        if (!cancelled) setReady(true)
+      }
     }
 
     mount()
@@ -159,7 +176,7 @@ export default function HomeFeaturedVideo({ videoId }) {
       if (player?.destroy) player.destroy()
       playerRef.current = null
     }
-  }, [videoId, startTick, stopTick, syncTime])
+  }, [videoId, embedSrc, startTick, stopTick, syncTime])
 
   useEffect(() => {
     if (!ready) return undefined
@@ -279,7 +296,18 @@ export default function HomeFeaturedVideo({ videoId }) {
       ref={shellRef}
       className="video-frame home-video-embed home-video-player"
     >
-      <div className="home-video-player__host" ref={hostRef} />
+      <div className="home-video-player__host" ref={hostRef}>
+        {embedSrc ? (
+          <iframe
+            ref={iframeRef}
+            className="home-video-player__iframe"
+            src={embedSrc}
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        ) : null}
+      </div>
       {!ready ? <div className="home-video-player__loading" aria-hidden="true" /> : null}
       <button
         type="button"
