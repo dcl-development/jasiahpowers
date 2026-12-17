@@ -783,6 +783,14 @@ button {
   overflow: visible;
   perspective: 240cqw;
   transform-style: preserve-3d;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
 }
 
 .book-turn > .book-idle {
@@ -801,15 +809,8 @@ button {
   pointer-events: none;
 }
 
-.book-flip {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
+.home-book .book-turn * {
+  pointer-events: none;
 }
 
 .book-volume,
@@ -1091,7 +1092,7 @@ button {
   .home-video:focus-within .home-video-tilt,
   .home-book:has(.book-burst:focus-visible) .book-idle,
   .home-book:has(.book-burst:focus-visible) .book-burst-motion,
-  .home-book:has(.book-flip:focus-visible) .book-idle {
+  .home-book:has(.book-turn:focus-visible) .book-idle {
     animation-play-state: paused;
   }
 
