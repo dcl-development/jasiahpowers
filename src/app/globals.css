@@ -359,7 +359,9 @@ button {
   width: min(18rem, 100%);
   max-width: 100%;
   margin: 0;
-  padding: 16px var(--gutter) calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  padding: 16px var(--gutter) calc(32px + env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   background: #f4efe6;
@@ -373,6 +375,11 @@ button {
 .site-nav-menu.is-open .site-nav-menu__panel {
   transform: translate3d(0, 0, 0);
   visibility: visible;
+}
+
+/* Pin links to the bottom of the mobile panel for thumb reach. */
+.site-nav--overlay {
+  margin-top: auto;
 }
 
 .site-nav__group--stack {
