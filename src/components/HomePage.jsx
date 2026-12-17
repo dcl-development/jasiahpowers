@@ -9,6 +9,7 @@ export default function HomePage({
   videoId,
   welcomeMessage,
   projects,
+  bookPhotos,
   showAnnouncement = false,
   announcementText = '',
 }) {
@@ -48,7 +49,7 @@ export default function HomePage({
           </div>
         </Reveal>
         <Reveal as="section" className="home-book" delay={2}>
-          <HomeBook />
+          <HomeBook photos={bookPhotos} />
         </Reveal>
       </div>
       <Reveal as="section" className="reel-section" delay={3}>
