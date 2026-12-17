@@ -20,21 +20,11 @@ function spreadAnchor(index, total) {
   return index % 2 === 0 ? index : index - 1
 }
 
-function compositeBaseDuringTurn(fromLayout, toLayout, dir) {
+function compositeBaseDuringTurn(fromLayout, toLayout) {
   if (!fromLayout || !toLayout) return toLayout
   if (fromLayout.mode === 'panorama' || toLayout.mode === 'panorama') return toLayout
-  if (dir === 'forward') {
-    return {
-      mode: 'pair',
-      left: fromLayout.left,
-      right: toLayout.right,
-    }
-  }
-  return {
-    mode: 'pair',
-    left: toLayout.left,
-    right: fromLayout.right,
-  }
+  // Keep the entire source spread visible under the leaf until the turn completes.
+  return { mode: 'pair', left: fromLayout.left, right: fromLayout.right }
 }
 
 function spreadLayout(items, index) {
