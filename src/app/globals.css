@@ -297,8 +297,8 @@ button {
     gap: 6px 22px;
   }
 
-  .site-nav--inline .site-nav a {
-    font-size: 17px;
+  .site-nav--inline a {
+    font-size: 16px;
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.2;
