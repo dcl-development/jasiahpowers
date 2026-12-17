@@ -297,8 +297,8 @@ button {
     gap: 6px 22px;
   }
 
-  .site-nav--inline .site-nav a {
-    font-size: 17px;
+  .site-nav--inline a {
+    font-size: 16px;
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.2;
@@ -359,7 +359,9 @@ button {
   width: min(18rem, 100%);
   max-width: 100%;
   margin: 0;
-  padding: 16px var(--gutter) calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  padding: 16px var(--gutter) calc(32px + env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   background: #f4efe6;
@@ -373,6 +375,11 @@ button {
 .site-nav-menu.is-open .site-nav-menu__panel {
   transform: translate3d(0, 0, 0);
   visibility: visible;
+}
+
+/* Pin links to the bottom of the mobile panel for thumb reach. */
+.site-nav--overlay {
+  margin-top: auto;
 }
 
 .site-nav__group--stack {
@@ -2377,9 +2384,9 @@ code {
    through closed idle, opening, browsing, and closing. */
 .book-reader { position:relative; width:100%; min-width:0; display:grid; gap:10px; }
 .reader-stage { position:relative; width:100%; aspect-ratio:1.21; container-type:inline-size; touch-action:pan-y; isolation:isolate; }
-.reader-perspective { position:absolute; width:90%; aspect-ratio:1056/776; left:5%; top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; }
+.reader-perspective { position:absolute; width:var(--reader-scene-width,90%); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width,90%)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; }
 .reader-center,.reader-pose,.reader-spin,.reader-assembly { position:absolute; inset:0; transform-style:preserve-3d; }
-.reader-center { transform:translateX(-25%); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
+.reader-center { transform:translateX(var(--reader-closed-offset,-25%)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
 .reader-pose,.reader-spin { transform-origin:75% 50%; }
 .reader-pose { transform:rotateX(7deg); }
 .reader-spin { transform:rotateY(0deg); }
@@ -2413,7 +2420,7 @@ code {
 .reader-leaf-face--back { transform:rotateY(180deg); }
 @keyframes reader-turn-next { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(-180deg); } }
 @keyframes reader-turn-prev { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(180deg); } }
-.reader-shadow { position:absolute; left:25%; right:25%; bottom:2%; height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); transition:left 920ms,right 920ms,opacity 920ms; }
+.reader-shadow { position:absolute; left:var(--reader-shadow-left,25%); right:var(--reader-shadow-right,25%); bottom:var(--reader-shadow-bottom,2%); height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); transition:left 920ms,right 920ms,opacity 920ms; }
 .book-reader--opening .reader-shadow,.book-reader--open .reader-shadow { left:7%; right:7%; opacity:.75; }
 .reader-hit { position:absolute; inset:5% 20% 7%; border:0; padding:0; background:transparent; cursor:pointer; }
 .reader-page-hits { position:absolute; inset:6% 5%; display:grid; grid-template-columns:1fr 1fr; }
@@ -2471,3 +2478,97 @@ code {
   .home-book:has(.book-reader--paused) .book-reader-promo { animation-play-state:paused; }
 }
 @keyframes reader-promo-idle { 0%,100% { transform:translateY(2%) rotate(-12deg); } 50% { transform:translateY(-7%) rotate(-8deg); } }
+
+/* One large mobile/desktop shop target. The book itself remains decorative
+   inside the link; the destination is the interactive reader. */
+.home-shop-card {
+  display: block;
+  position: relative;
+  width: 100%;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.home-shop-card .reader-stage {
+  --reader-scene-width: 86%;
+  --reader-closed-offset: -48%;
+  --reader-shadow-left: 12%;
+  --reader-shadow-right: 54%;
+  --reader-shadow-bottom: 4%;
+  aspect-ratio: 1.3;
+}
+.home-shop-copy {
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  right: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.home-shop-burst {
+  --burst-star: polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%);
+  position: relative;
+  width: 68%;
+  max-width: 130px;
+  aspect-ratio: 1;
+  transform: rotate(-10deg);
+  filter: drop-shadow(2px 3px 0 #8d5e12);
+}
+.home-shop-burst .book-burst__face {
+  font-size: clamp(11px, 3.5cqw, 21px);
+}
+.home-shop-title {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 10cqw, 62px);
+  line-height: .9;
+  font-weight: 700;
+  letter-spacing: -.065em;
+  font-style: italic;
+  white-space: nowrap;
+}
+.home-shop-title span { font-size: .58em; vertical-align: top; letter-spacing: 0; }
+.home-shop-card:is(:hover,:focus-visible) .home-shop-title { text-decoration: underline; text-underline-offset: .13em; }
+@media (max-width:759px) {
+  .home-spotlight { gap: 12px; padding-block: 7px 6px; margin-bottom: 0; }
+  .home-spotlight > .home-video { width: 96%; }
+  .home-spotlight > .home-book { max-width: 440px; }
+  .home-shop-card .reader-stage { --reader-scene-width: 76%; aspect-ratio: 1.65; }
+  .home-shop-copy { left: 51%; right: 1%; gap: 7px; }
+  .home-shop-burst { width: 60%; max-width: 110px; }
+  .home-shop-title { font-size: clamp(32px, 11.5cqw, 50px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .home-shop-burst { animation: reader-promo-idle 5.6s ease-in-out infinite; }
+  .home-shop-card:has(.book-reader--paused) .home-shop-burst { animation-play-state: paused; }
+}
+
+/* The visual flight lives outside the route tree. The shop reader is already
+   open underneath it, and is revealed only once the flight lands. */
+.book-shop-flight {
+  position: fixed;
+  z-index: 1000;
+  display: block;
+  margin: 0;
+  pointer-events: none;
+}
+.book-shop-flight .reader-stage { width: 100%; height: 100%; aspect-ratio: auto; }
+.book-shop-flight--moving {
+  transition: left 920ms cubic-bezier(.22,.7,.25,1), top 920ms cubic-bezier(.22,.7,.25,1),
+    width 920ms cubic-bezier(.22,.7,.25,1), height 920ms cubic-bezier(.22,.7,.25,1);
+}
+.book-shop-flight--moving .reader-perspective {
+  transition: width 920ms cubic-bezier(.22,.7,.25,1), left 920ms cubic-bezier(.22,.7,.25,1);
+}
+html[data-book-flight] .home-shop-card .reader-stage,
+html[data-book-flight] [data-book-arrival="true"] .reader-stage { visibility: hidden; }
+html[data-book-flight] .site-main { pointer-events: none; }
+html[data-book-flight] .home { opacity: 0; transition: opacity 240ms ease; }
+html[data-book-flight="loading"] .book-page { opacity: 0; }
+html[data-book-flight="arriving"] .book-page { opacity: 1; animation: book-shop-reveal 420ms ease both; }
+html[data-book-flight] .book-product__media { transform: none; opacity: 1; transition: none; }
+html[data-book-flight] .page-transition { opacity: 1; transition: none; }
+@keyframes book-shop-reveal { from { opacity: 0; } to { opacity: 1; } }

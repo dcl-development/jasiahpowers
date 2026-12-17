@@ -104,6 +104,7 @@ export default async function ShopPage(props) {
         <Reveal className="book-product__media" delay={1}>
           <BookMedia
             photos={page.photos}
+            initialOpen={searchParams?.open === '1'}
             viewer={{
               mediaViewerRegionLabel: page.mediaViewerRegionLabel,
               mediaViewerPreviousLabel: page.mediaViewerPreviousLabel,

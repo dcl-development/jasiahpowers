@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
+import { alignBook, captureBookPose, BOOK_ALIGN_MS, BOOK_OPEN_MS } from './bookMotion'
 
-const DURATION = 920
 const TURN = 780
 const PHOTO_WIDTH = 1200
 const spread = (items, i) => ({ left: i ? items[i * 2 - 1] : null, right: items[i * 2] })
@@ -39,10 +39,10 @@ function Leaf({ turn }) {
   </div>
 }
 
-export default function BookMedia({ photos, viewer, compact = false }) {
+export default function BookMedia({ photos, viewer, compact = false, initialOpen = false }) {
   const items = (photos || []).filter(item => item?.image?.asset)
   const count = Math.max(1, Math.ceil((items.length + 1) / 2))
-  const [phase, setPhase] = useState('closed')
+  const [phase, setPhase] = useState(initialOpen ? 'open' : 'closed')
   const [index, setIndex] = useState(0)
   const [turn, setTurn] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -84,12 +84,9 @@ export default function BookMedia({ photos, viewer, compact = false }) {
     busy.current = true
     // Capture the current animated matrices before stopping idle motion.
     const elements = [pose.current, spin.current]
-    const matrices = elements.map(element => getComputedStyle(element).transform)
+    const matrices = captureBookPose(...elements)
     setPhase('aligning')
-    animations.current = elements.map((element, i) => element.animate(
-      [{ transform: matrices[i] }, { transform: i === 0 ? 'rotateX(7deg)' : 'rotateY(0deg)' }],
-      { duration: 360, fill: 'both', easing: 'cubic-bezier(.22,.7,.25,1)' }
-    ))
+    animations.current = alignBook(...elements, matrices)
     timer.current = setTimeout(() => {
       setPhase('opening')
       animations.current.forEach(animation => animation.cancel())
@@ -98,8 +95,8 @@ export default function BookMedia({ photos, viewer, compact = false }) {
         busy.current = false
         setPhase('open')
         focus(closeButton)
-      }, DURATION)
-    }, 360)
+      }, BOOK_OPEN_MS)
+    }, BOOK_ALIGN_MS)
   }
 
   function close() {
@@ -111,7 +108,7 @@ export default function BookMedia({ photos, viewer, compact = false }) {
       busy.current = false
       setPhase('closed')
       focus(openButton)
-    }, DURATION)
+    }, BOOK_OPEN_MS)
   }
 
   async function goTo(target) {
@@ -145,7 +142,9 @@ export default function BookMedia({ photos, viewer, compact = false }) {
   const last = Math.min(items.length, index * 2 + 1)
   const status = items.length ? `Photos ${first === last ? first : `${first}–${last}`} of ${items.length}` : 'Book preview'
 
-  return <div ref={region} role="region" aria-label={labels.mediaViewerRegionLabel || 'Interactive photo book'}
+  return <div ref={region} role={compact ? undefined : "region"} aria-hidden={compact || undefined}
+    aria-label={compact ? undefined : labels.mediaViewerRegionLabel || 'Interactive photo book'}
+    data-book-arrival={initialOpen ? "true" : undefined} tabIndex={initialOpen ? -1 : undefined}
     className={`book-reader book-reader--${phase}${compact ? ' book-reader--compact' : ''}${visible ? '' : ' book-reader--paused'}`}
     onKeyDown={event => {
       if (phase !== 'open') return
@@ -186,23 +185,23 @@ export default function BookMedia({ photos, viewer, compact = false }) {
           </div>
         </div>
       </div>
-      {phase === 'closed' && <button ref={openButton} type="button" className="reader-hit"
+      {!compact && phase === 'closed' && <button ref={openButton} type="button" className="reader-hit"
         aria-label="Open Let’s Figure It Out" title="Open book" onClick={() => openAt()} />}
-      {expanded && <div className="reader-page-hits">
+      {!compact && expanded && <div className="reader-page-hits">
         <button type="button" aria-label="Turn to previous spread" disabled={!ready || index === 0}
           onClick={() => { if (Date.now() - lastSwipe.current > 450) goTo(index - 1) }} />
         <button type="button" aria-label="Turn to next spread" disabled={!ready || index === count - 1}
           onClick={() => { if (Date.now() - lastSwipe.current > 450) goTo(index + 1) }} />
       </div>}
     </div>
-    <div className="reader-controls">
+    {!compact && <div className="reader-controls">
       {phase === 'closed' ? <button type="button" className="reader-open-label" onClick={() => openAt()}>Open book <span aria-hidden="true">↗</span></button> : <>
         <button type="button" aria-label={labels.mediaViewerPreviousLabel || 'Previous spread'} disabled={!ready || index === 0} onClick={() => goTo(index - 1)}>←</button>
         <span className="reader-status" aria-live="polite">{loading ? 'Loading…' : status}</span>
         <button type="button" aria-label={labels.mediaViewerNextLabel || 'Next spread'} disabled={!ready || index === count - 1} onClick={() => goTo(index + 1)}>→</button>
         <button type="button" ref={closeButton} disabled={!ready} onClick={close}>Close</button>
       </>}
-    </div>
+    </div>}
     {(!compact || expanded) && items.length > 0 && <ul className="reader-thumbs" aria-label="Jump to photo">
       {items.map((item, i) => <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
         <button type="button" aria-label={item.alt || `Photo ${i + 1}`} aria-pressed={expanded && spreadForPhoto(i) === index}

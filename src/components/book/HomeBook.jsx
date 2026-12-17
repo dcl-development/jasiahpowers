@@ -1,14 +1,37 @@
+'use client'
+
+import { useRef } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import BookMedia from '@/components/book/BookMedia'
+import { startBookShopFlight } from './bookShopFlight'
+
+const SHOP_URL = '/shop?open=1'
 
 export default function HomeBook({ photos }) {
+  const link = useRef(null)
+  const router = useRouter()
+
   return (
-    <>
-      <h2 className="visually-hidden">Let’s Figure It Out by Jasiah Powers</h2>
+    <Link
+      ref={link}
+      href={SHOP_URL}
+      prefetch={true}
+      className="home-shop-card"
+      aria-label="Open Let’s Figure It Out and visit the shop"
+      onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        startBookShopFlight(link.current?.querySelector('.reader-stage'), () => router.push(SHOP_URL, { scroll: false }), event.detail === 0)
+      }}
+    >
       <BookMedia photos={photos} compact />
-      <Link href="/shop" className="book-reader-promo" aria-label="Shop Let’s Figure It Out, book out now">
-        <span className="book-burst__face"><span>Book<br />out&nbsp;now!</span></span>
-      </Link>
-    </>
+      <div className="home-shop-copy">
+        <span className="home-shop-burst" aria-hidden="true">
+          <span className="book-burst__face"><span>Book<br />out&nbsp;now!</span></span>
+        </span>
+        <span className="home-shop-title">SHOP <span aria-hidden="true">↗</span></span>
+      </div>
+    </Link>
   )
 }
