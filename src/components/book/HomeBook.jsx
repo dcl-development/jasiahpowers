@@ -22,7 +22,7 @@ export default function HomeBook({ photos }) {
       onClick={event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         event.preventDefault()
-        startBookShopFlight(link.current?.querySelector('.reader-stage'), () => router.push(SHOP_URL, { scroll: false }), event.detail === 0)
+        startBookShopFlight(link.current?.querySelector('.reader-stage'), animated => router.push(SHOP_URL, { scroll: !animated }), event.detail === 0)
       }}
     >
       <BookMedia photos={photos} compact />

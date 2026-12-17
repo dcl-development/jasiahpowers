@@ -7,17 +7,18 @@ let activeFlight
 export function startBookShopFlight(stage, navigate, keyboard = false) {
   if (!stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
       typeof stage.animate !== 'function') {
-    navigate()
+    navigate(false)
     return
   }
   if (activeFlight) return
 
   const pose = stage.querySelector('.reader-pose')
   const spin = stage.querySelector('.reader-spin')
-  if (!pose || !spin) { navigate(); return }
+  if (!pose || !spin) { navigate(false); return }
   const root = document.documentElement
   const sourceRect = stage.getBoundingClientRect()
-  if (!sourceRect.width || !sourceRect.height) { navigate(); return }
+  if (!sourceRect.width || !sourceRect.height) { navigate(false); return }
+  const viewportWidth = window.innerWidth
   const matrices = captureBookPose(pose, spin)
   const sourceStyle = getComputedStyle(stage)
   const shell = document.createElement('div')
@@ -52,7 +53,15 @@ export function startBookShopFlight(stage, navigate, keyboard = false) {
   let openingTimer
   let deadline
   let poll
-  let animations = alignBook(copy.querySelector('.reader-pose'), copy.querySelector('.reader-spin'), matrices)
+  let animations
+  try {
+    animations = alignBook(copy.querySelector('.reader-pose'), copy.querySelector('.reader-spin'), matrices)
+  } catch {
+    shell.remove()
+    delete root.dataset.bookFlight
+    navigate(false)
+    return
+  }
 
   const cleanup = () => {
     if (ended) return
@@ -65,10 +74,15 @@ export function startBookShopFlight(stage, navigate, keyboard = false) {
     shell.remove()
     delete root.dataset.bookFlight
     window.removeEventListener('popstate', cleanup)
-    window.removeEventListener('resize', cleanup)
+    window.removeEventListener('resize', handleResize)
     window.removeEventListener('pagehide', cleanup)
     activeFlight = null
     if (arrived && keyboard) target?.closest('.book-reader')?.focus({ preventScroll: true })
+  }
+  // Mobile browser chrome can change viewport height while the route scrolls.
+  // Only a real width/orientation change invalidates the cloned geometry.
+  function handleResize() {
+    if (Math.abs(window.innerWidth - viewportWidth) > 2) cleanup()
   }
   activeFlight = cleanup
 
@@ -120,9 +134,9 @@ export function startBookShopFlight(stage, navigate, keyboard = false) {
   // A slow network, navigation error, or interrupted flight must never lock the page.
   deadline = setTimeout(cleanup, 10000)
   window.addEventListener('popstate', cleanup, { once: true })
-  window.addEventListener('resize', cleanup, { once: true })
+  window.addEventListener('resize', handleResize)
   window.addEventListener('pagehide', cleanup, { once: true })
-  try { navigate() } catch {
+  try { navigate(true) } catch {
     cleanup()
     window.location.assign('/shop?open=1')
   }
