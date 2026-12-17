@@ -15,38 +15,42 @@ function formatViewerLabel(template, { index, total }) {
     .replace(/\{total\}/g, String(total))
 }
 
+function spreadAnchor(index, total) {
+  if (total <= 1) return 0
+  return index % 2 === 0 ? index : index - 1
+}
+
 function compositeBaseDuringTurn(fromLayout, toLayout, dir) {
   if (!fromLayout || !toLayout) return toLayout
+  if (fromLayout.mode === 'panorama' || toLayout.mode === 'panorama') return toLayout
   if (dir === 'forward') {
     return {
       mode: 'pair',
-      left: fromLayout.mode === 'panorama' ? null : fromLayout.left,
+      left: fromLayout.left,
       right: toLayout.right,
-      endpaper: fromLayout.endpaper && !fromLayout.left,
     }
   }
   return {
     mode: 'pair',
     left: toLayout.left,
     right: fromLayout.right,
-    endpaper: toLayout.endpaper && !toLayout.left,
   }
 }
 
 function spreadLayout(items, index) {
-  const right = items[index]
-  if (!right) return null
-  const meta = imageMeta(right.image)
+  const total = items.length
+  const focus = items[index]
+  if (!focus) return null
+  const anchor = spreadAnchor(index, total)
+  const rightIndex = total === 1 ? 0 : Math.min(anchor + 1, total - 1)
+  const left = items[anchor]
+  const right = items[rightIndex]
+  const meta = imageMeta(focus.image)
   const landscape = meta.width / meta.height >= LANDSCAPE_RATIO
   if (landscape) {
-    return { mode: 'panorama', panorama: right, right, left: null, endpaper: false }
+    return { mode: 'panorama', panorama: focus, left, right }
   }
-  return {
-    mode: 'pair',
-    left: index > 0 ? items[index - 1] : null,
-    right,
-    endpaper: index === 0,
-  }
+  return { mode: 'pair', left, right }
 }
 
 function preloadUrl(url) {
@@ -141,6 +145,11 @@ export default function BookMedia({ photos, viewer }) {
       }
 
       if (next === safeIndex) return
+
+      if (open && spreadAnchor(safeIndex, total) === spreadAnchor(next, total)) {
+        setViewIndex(next)
+        return
+      }
 
       const fromLayout = spreadLayout(items, safeIndex)
       const toLayout = spreadLayout(items, next)
@@ -501,10 +510,7 @@ function LeafFace({ layout, side }) {
   if (side === 'right') {
     return <PagePhoto item={layout.right} className="book-media__open-photo" sizes="21rem" />
   }
-  if (layout.left) {
-    return <PagePhoto item={layout.left} className="book-media__open-photo" sizes="21rem" />
-  }
-  return <Endpaper className="book-media__open-photo" />
+  return <PagePhoto item={layout.left} className="book-media__open-photo" sizes="21rem" />
 }
 
 function SpreadPages({ layout, priority, ariaAlt, sizes = '21rem' }) {
@@ -524,11 +530,7 @@ function SpreadPages({ layout, priority, ariaAlt, sizes = '21rem' }) {
   return (
     <>
       <div className="book-media__open-page book-media__open-page--left">
-        {layout.left ? (
-          <PagePhoto item={layout.left} className="book-media__open-photo" priority={priority} sizes={sizes} />
-        ) : (
-          <Endpaper className="book-media__open-photo" />
-        )}
+        <PagePhoto item={layout.left} className="book-media__open-photo" priority={priority} sizes={sizes} />
       </div>
       <div className="book-media__open-page book-media__open-page--right">
         <PagePhoto
@@ -541,10 +543,6 @@ function SpreadPages({ layout, priority, ariaAlt, sizes = '21rem' }) {
       </div>
     </>
   )
-}
-
-function Endpaper({ className = '' }) {
-  return <span className={`book-media__open-endpaper ${className}`.trim()} aria-hidden="true" />
 }
 
 function PagePhoto({ item, className, priority, sizes, alt }) {
