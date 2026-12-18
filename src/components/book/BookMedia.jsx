@@ -46,6 +46,10 @@ function Photo({ item, thumb = false }) {
   )
 }
 
+function PageSheet({ side, children }) {
+  return <div className={`reader-page-sheet reader-page-sheet--${side}`}>{children}</div>
+}
+
 function preload(layout) {
   return Promise.all(
     [layout.left, layout.right]
@@ -75,10 +79,14 @@ function Leaf({ turn }) {
   return (
     <div className={`reader-leaf reader-leaf--${forward ? 'next' : 'prev'}`} aria-hidden="true">
       <div className="reader-leaf-face">
-        <Photo item={forward ? turn.from.right : turn.from.left} />
+        <PageSheet side={forward ? 'right' : 'left'}>
+          <Photo item={forward ? turn.from.right : turn.from.left} />
+        </PageSheet>
       </div>
       <div className="reader-leaf-face reader-leaf-face--back">
-        <Photo item={forward ? turn.to.left : turn.to.right} />
+        <PageSheet side={forward ? 'left' : 'right'}>
+          <Photo item={forward ? turn.to.left : turn.to.right} />
+        </PageSheet>
       </div>
     </div>
   )
@@ -203,9 +211,17 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
 
   const expanded = phase === 'opening' || phase === 'open'
   const ready = phase === 'open' && !turn && !loading
-  const base = spread(items, index)
-  const left = base.left
-  const right = base.right
+  const resting = spread(items, index)
+  const left = turn
+    ? turn.dir > 0
+      ? turn.from.left
+      : turn.to.left
+    : resting.left
+  const right = turn
+    ? turn.dir > 0
+      ? turn.to.right
+      : turn.from.right
+    : resting.right
   const liveStatus = loading
     ? 'Loading photos'
     : spreadCount
@@ -272,13 +288,17 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                       <span className="reader-block-head" />
                       <span className="reader-block-foot" />
                       <div className="reader-paper">
-                        <Photo item={right} />
+                        <PageSheet side="right">
+                          <Photo item={right} />
+                        </PageSheet>
                       </div>
                     </div>
                     <div className="reader-hinged-cover">
                       <span className="reader-cover-outside" />
                       <div className="reader-cover-inside">
-                        <Photo item={left} />
+                        <PageSheet side="left">
+                          <Photo item={left} />
+                        </PageSheet>
                       </div>
                     </div>
                     <Leaf turn={turn} />
@@ -326,43 +346,47 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
             onClick={() => step(1)}
           />
         ) : null}
-        {spreadCount > 0 && (
-          <button
-            ref={toggleButton}
-            type="button"
-            className={`reader-toggle${expanded ? ' reader-toggle--close' : ' reader-toggle--open'}`}
-            disabled={motionBusy || phase === 'opening' || phase === 'closing'}
-            aria-label={expanded ? 'Close book' : labels.mediaViewerOpenCoverLabel || 'Open book'}
-            onClick={() => (expanded ? close() : openAt())}
-          >
-            <span className="reader-toggle__burst" aria-hidden="true">
-              <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
-            </span>
-            <span className="reader-toggle__label">
-              {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
-            </span>
-          </button>
-        )}
       </div>
       <p className="visually-hidden" aria-live="polite">
         {liveStatus}
       </p>
-      {items.length > 0 && (
-        <ul className="reader-thumbs" aria-label="Jump to photo">
-          {items.map((item, i) => (
-            <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
-              <button
-                type="button"
-                aria-label={item.alt || `Photo ${i + 1}`}
-                aria-pressed={expanded && spreadIndexForPhoto(i) === index}
-                disabled={phase !== 'closed' && !ready}
-                onClick={() => jumpToSpread(spreadIndexForPhoto(i))}
-              >
-                <Photo item={item} thumb />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {(items.length > 0 || spreadCount > 0) && (
+        <div className="reader-footer">
+          {items.length > 0 ? (
+            <ul className="reader-thumbs" aria-label="Jump to photo">
+              {items.map((item, i) => (
+                <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
+                  <button
+                    type="button"
+                    aria-label={item.alt || `Photo ${i + 1}`}
+                    aria-pressed={expanded && spreadIndexForPhoto(i) === index}
+                    disabled={phase !== 'closed' && !ready}
+                    onClick={() => jumpToSpread(spreadIndexForPhoto(i))}
+                  >
+                    <Photo item={item} thumb />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {spreadCount > 0 ? (
+            <button
+              ref={toggleButton}
+              type="button"
+              className={`reader-toggle${expanded ? ' reader-toggle--close' : ' reader-toggle--open'}`}
+              disabled={motionBusy || phase === 'opening' || phase === 'closing'}
+              aria-label={expanded ? 'Close book' : labels.mediaViewerOpenCoverLabel || 'Open book'}
+              onClick={() => (expanded ? close() : openAt())}
+            >
+              <span className="reader-toggle__burst" aria-hidden="true">
+                <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
+              </span>
+              <span className="reader-toggle__label">
+                {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
+              </span>
+            </button>
+          ) : null}
+        </div>
       )}
     </div>
   )

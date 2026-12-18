@@ -24,13 +24,3 @@ Portfolio site for Jasiah Powers (photos, prints, projects, video, booking). Con
 ## Gotchas
 - Two Sanity installs: the root app and `studio/` each have their own (both Sanity 6, React 19). `next.config.mjs` forces root `node_modules` so `/studio` doesn't pull the `studio/` copy into the app build. Don't remove that webpack override.
 - `.gitmodules` lists old `jacobdcl/server` and `public_html` submodules that aren't in the tree. Ignore them.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

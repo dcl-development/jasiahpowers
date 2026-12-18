@@ -1,5 +1,5 @@
 export const BOOK_OPEN_MS = 920
-const OPEN_SPIN = 'rotateY(-44deg)'
+const OPEN_SPIN = 'rotateY(-22deg)'
 
 function animateSpin(spin, keyframes) {
   if (!spin) return Promise.resolve()
