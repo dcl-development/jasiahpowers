@@ -5,10 +5,10 @@ const STRIPS = 13
 function stripTransform(index, total, side) {
   const norm = index / (total - 1)
   const fromGutter = side === 'right' ? norm : 1 - norm
-  const bow = fromGutter ** 1.22
-  const rotateX = -11.5 * bow
-  const rotateY = (side === 'right' ? 1 : -1) * (norm - 0.5) * 4.8
-  const translateZ = -9 * (1 - fromGutter) ** 1.35
+  const bow = fromGutter ** 1.18
+  const rotateX = -9.5 * bow
+  const rotateY = (side === 'right' ? 1 : -1) * (norm - 0.5) * 4.2
+  const translateZ = -7 * (1 - fromGutter) ** 1.3
   return `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(${translateZ}px)`
 }
 

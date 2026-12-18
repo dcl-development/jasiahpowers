@@ -2403,9 +2403,9 @@ code {
 .reader-block > .reader-block-foot { top:100%; bottom:auto; transform-origin:center top; transform:rotateX(-90deg); }
 .reader-paper,.reader-cover-inside,.reader-leaf-face { background:var(--page-stock); overflow:hidden; backface-visibility:hidden; transform-style:preserve-3d; }
 .reader-paper { box-shadow:0 0 0 2px var(--board); }
-.reader-curved-page { position:absolute; inset:0; display:flex; transform-style:preserve-3d; background:#0a0a0c; }
-.reader-curved-strip { position:relative; flex:1 1 0; min-width:0; height:100%; overflow:hidden; transform-style:preserve-3d; transform-origin:center bottom; backface-visibility:hidden; }
-.reader-curved-slice { display:block; width:calc(var(--slice-total) * 100%); height:100%; margin-left:calc(-100% * var(--slice-index)); background-repeat:no-repeat; background-size:cover; background-position:center; }
+.reader-curved-page { position:absolute; inset:0; display:flex; gap:0; transform-style:preserve-3d; background:#0a0a0c; overflow:hidden; }
+.reader-curved-strip { position:relative; flex:1 1 0; min-width:0; height:100%; margin:0 -0.4px; overflow:hidden; transform-style:preserve-3d; transform-origin:center bottom; backface-visibility:hidden; }
+.reader-curved-slice { display:block; width:calc(var(--slice-total) * 100%); height:104%; margin: -2% 0 0; margin-left:calc(-100% * var(--slice-index)); background-repeat:no-repeat; background-size:cover; background-position:center; transform:scale(1.04); transform-origin:center center; }
 .reader-curved-page::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:3;
   background:
     linear-gradient(90deg, #0a080655 0%, transparent 11%, transparent 89%, #0a080640 100%),
@@ -2578,7 +2578,8 @@ code {
     box-sizing: border-box;
   }
   .book-product__media .book-reader { gap: 8px; }
-  .book-product__media .book-reader--closed .reader-perspective { width: 68%; }
+  .book-product__media .book-reader--closed .reader-perspective { width: 62%; }
+  .book-product__media .book-reader--closed .reader-center { transform: translateX(var(--reader-closed-offset,-25%)) scale(0.9); }
   .book-product__media .book-reader--opening .reader-perspective,
   .book-product__media .book-reader--open .reader-perspective,
   .book-product__media .book-reader--closing .reader-perspective { width: 84%; }
