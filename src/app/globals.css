@@ -2403,39 +2403,21 @@ code {
 .reader-block > .reader-block-foot { top:100%; bottom:auto; transform-origin:center top; transform:rotateX(-90deg); }
 .reader-paper,.reader-cover-inside,.reader-leaf-face { background:var(--page-stock); overflow:hidden; backface-visibility:hidden; transform-style:preserve-3d; }
 .reader-paper { box-shadow:0 0 0 2px var(--board); }
-.reader-page-sheet { position:absolute; inset:0; transform-style:preserve-3d; overflow:hidden; background:inherit; }
-.reader-page-img,.reader-endpaper { display:block; width:100%; height:100%; object-fit:contain; background:#eee9df; }
+.reader-curved-page { position:absolute; inset:0; display:flex; transform-style:preserve-3d; background:#0a0a0c; }
+.reader-curved-strip { position:relative; flex:1 1 0; min-width:0; height:100%; overflow:hidden; transform-style:preserve-3d; transform-origin:center bottom; backface-visibility:hidden; }
+.reader-curved-slice { display:block; width:calc(var(--slice-total) * 100%); height:100%; margin-left:calc(-100% * var(--slice-index)); background-repeat:no-repeat; background-size:cover; background-position:center; }
+.reader-curved-page::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:3;
+  background:
+    linear-gradient(90deg, #0a080655 0%, transparent 11%, transparent 89%, #0a080640 100%),
+    linear-gradient(0deg, #120f0b55 0%, transparent 12%, transparent 88%, #120f0b45 100%);
+}
+.reader-curved-page--left::after {
+  background:
+    linear-gradient(270deg, #15110d70 0%, transparent 14%, transparent 89%, #0a080640 100%),
+    linear-gradient(0deg, #120f0b55 0%, transparent 12%, transparent 88%, #120f0b45 100%);
+}
+.reader-page-img,.reader-endpaper { display:block; width:100%; height:100%; object-fit:cover; background:#0a0a0c; }
 .reader-endpaper { background:radial-gradient(ellipse at 35% 20%,#f6f0e5,#ded5c6); }
-.book-reader--opening .reader-page-sheet--left,
-.book-reader--open .reader-page-sheet--left,
-.book-reader--closing .reader-page-sheet--left {
-  transform: rotateY(-5deg) rotateX(1.4deg);
-  transform-origin: right center;
-}
-.book-reader--opening .reader-page-sheet--right,
-.book-reader--open .reader-page-sheet--right,
-.book-reader--closing .reader-page-sheet--right {
-  transform: rotateY(5deg) rotateX(1.4deg);
-  transform-origin: left center;
-}
-.book-reader--opening .reader-page-sheet::after,
-.book-reader--open .reader-page-sheet::after,
-.book-reader--closing .reader-page-sheet::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, #14100b55 0%, transparent 11%),
-    linear-gradient(0deg, #110d0844 0%, transparent 16%, transparent 84%, #110d0838 100%);
-}
-.book-reader--opening .reader-page-sheet--left::after,
-.book-reader--open .reader-page-sheet--left::after,
-.book-reader--closing .reader-page-sheet--left::after {
-  background:
-    linear-gradient(270deg, #14100b66 0%, transparent 14%),
-    linear-gradient(0deg, #110d0844 0%, transparent 16%, transparent 84%, #110d0838 100%);
-}
 .book-reader--opening .reader-assembly::after,
 .book-reader--open .reader-assembly::after,
 .book-reader--closing .reader-assembly::after {
@@ -2456,7 +2438,7 @@ code {
 .book-reader--closing .reader-hinged-cover { transform:translateZ(2px) rotateY(0deg); }
 .reader-cover-outside { border-radius:2px; box-shadow:0 0 0 2px #171a1e; background:#111419 url('/book/front.webp') center/100% 100% no-repeat; transform:translateZ(1px); backface-visibility:hidden; }
 .reader-cover-inside { box-shadow:0 0 0 2px var(--board); transform:rotateY(180deg) translateZ(1px); }
-.reader-leaf { position:absolute; top:0; bottom:0; width:50%; transform-style:preserve-3d; }
+.reader-leaf { position:absolute; top:0; bottom:0; width:50%; transform-style:preserve-3d; z-index:5; }
 .reader-leaf--next { left:50%; transform-origin:left center; animation:reader-turn-next 780ms cubic-bezier(.3,.66,.25,1) both; }
 .reader-leaf--prev { left:0; transform-origin:right center; animation:reader-turn-prev 780ms cubic-bezier(.3,.66,.25,1) both; }
 .reader-leaf-face { position:absolute; inset:0; box-shadow:inset 0 0 0 1px #c8bfb1,0 0 8px #19130d22; }
@@ -2487,17 +2469,22 @@ code {
 .reader-shell--open .reader-nav--next { grid-column: 3; align-self: center; }
 .reader-footer {
   display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+.reader-footer__cluster {
+  display: inline-flex;
   align-items: center;
-  gap: clamp(8px, 2vw, 14px);
+  gap: clamp(8px, 1.6vw, 12px);
+  max-width: 100%;
+}
+.reader-footer__cluster .reader-thumbs {
+  flex: 0 1 auto;
   min-width: 0;
 }
-.reader-footer .reader-thumbs {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.reader-footer .reader-toggle {
+.reader-footer__cluster .reader-toggle {
   flex: 0 0 auto;
-  margin-left: auto;
 }
 .reader-nav {
   flex: 0 0 auto;
@@ -2584,14 +2571,26 @@ code {
 .reader-thumb-img { display:block; height:clamp(38px,9vw,64px); width:auto; max-width:92px; object-fit:contain; }
 @media (min-width:920px) {
   .book-product__media .reader-stage {
-    aspect-ratio: 1.06;
-    max-height: min(48vh, 500px);
+    aspect-ratio: 1.14;
+    height: clamp(380px, 52vh, 540px);
+    max-height: none;
+    padding: clamp(22px, 4vh, 40px) 0 clamp(16px, 3vh, 32px);
+    box-sizing: border-box;
   }
-  .book-product__media .book-reader { gap: 6px; }
+  .book-product__media .book-reader { gap: 8px; }
+  .book-product__media .book-reader--closed .reader-perspective { width: 68%; }
+  .book-product__media .book-reader--opening .reader-perspective,
+  .book-product__media .book-reader--open .reader-perspective,
+  .book-product__media .book-reader--closing .reader-perspective { width: 84%; }
+  .book-product__media .book-reader--closed .reader-pose { animation: reader-idle-shop 5.6s ease-in-out infinite; }
   .book-product__media .reader-footer .reader-thumbs {
     justify-content: flex-start;
     flex-wrap: nowrap;
   }
+}
+@keyframes reader-idle-shop {
+  0%,100% { transform:translateY(1%) rotateZ(7deg) rotateX(9deg) rotateY(-22deg); }
+  50% { transform:translateY(-1%) rotateZ(4deg) rotateX(7deg) rotateY(-12deg); }
 }
 .reader-toggle {
   --burst-star: polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%);

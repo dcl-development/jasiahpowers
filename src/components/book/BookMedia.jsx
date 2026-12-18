@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
+import CurvedPage from '@/components/book/CurvedPage'
 import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
 const TURN = 780
@@ -46,10 +47,6 @@ function Photo({ item, thumb = false }) {
   )
 }
 
-function PageSheet({ side, children }) {
-  return <div className={`reader-page-sheet reader-page-sheet--${side}`}>{children}</div>
-}
-
 function preload(layout) {
   return Promise.all(
     [layout.left, layout.right]
@@ -79,14 +76,10 @@ function Leaf({ turn }) {
   return (
     <div className={`reader-leaf reader-leaf--${forward ? 'next' : 'prev'}`} aria-hidden="true">
       <div className="reader-leaf-face">
-        <PageSheet side={forward ? 'right' : 'left'}>
-          <Photo item={forward ? turn.from.right : turn.from.left} />
-        </PageSheet>
+        <CurvedPage item={forward ? turn.from.right : turn.from.left} side={forward ? 'right' : 'left'} />
       </div>
       <div className="reader-leaf-face reader-leaf-face--back">
-        <PageSheet side={forward ? 'left' : 'right'}>
-          <Photo item={forward ? turn.to.left : turn.to.right} />
-        </PageSheet>
+        <CurvedPage item={forward ? turn.to.left : turn.to.right} side={forward ? 'left' : 'right'} />
       </div>
     </div>
   )
@@ -180,8 +173,9 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
     }
     busy.current = true
     setLoading(true)
+    const from = spread(items, index)
     const to = spread(items, next)
-    await preload(to)
+    await Promise.all([preload(from), preload(to)])
     if (!mounted.current) return
     setLoading(false)
     setTurn({ from: spread(items, index), to, dir })
@@ -288,17 +282,13 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                       <span className="reader-block-head" />
                       <span className="reader-block-foot" />
                       <div className="reader-paper">
-                        <PageSheet side="right">
-                          <Photo item={right} />
-                        </PageSheet>
+                        <CurvedPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
                       </div>
                     </div>
                     <div className="reader-hinged-cover">
                       <span className="reader-cover-outside" />
                       <div className="reader-cover-inside">
-                        <PageSheet side="left">
-                          <Photo item={left} />
-                        </PageSheet>
+                        <CurvedPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
                       </div>
                     </div>
                     <Leaf turn={turn} />
@@ -352,40 +342,42 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
       </p>
       {(items.length > 0 || spreadCount > 0) && (
         <div className="reader-footer">
-          {items.length > 0 ? (
-            <ul className="reader-thumbs" aria-label="Jump to photo">
-              {items.map((item, i) => (
-                <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
-                  <button
-                    type="button"
-                    aria-label={item.alt || `Photo ${i + 1}`}
-                    aria-pressed={expanded && spreadIndexForPhoto(i) === index}
-                    disabled={phase !== 'closed' && !ready}
-                    onClick={() => jumpToSpread(spreadIndexForPhoto(i))}
-                  >
-                    <Photo item={item} thumb />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {spreadCount > 0 ? (
-            <button
-              ref={toggleButton}
-              type="button"
-              className={`reader-toggle${expanded ? ' reader-toggle--close' : ' reader-toggle--open'}`}
-              disabled={motionBusy || phase === 'opening' || phase === 'closing'}
-              aria-label={expanded ? 'Close book' : labels.mediaViewerOpenCoverLabel || 'Open book'}
-              onClick={() => (expanded ? close() : openAt())}
-            >
-              <span className="reader-toggle__burst" aria-hidden="true">
-                <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
-              </span>
-              <span className="reader-toggle__label">
-                {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
-              </span>
-            </button>
-          ) : null}
+          <div className="reader-footer__cluster">
+            {items.length > 0 ? (
+              <ul className="reader-thumbs" aria-label="Jump to photo">
+                {items.map((item, i) => (
+                  <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
+                    <button
+                      type="button"
+                      aria-label={item.alt || `Photo ${i + 1}`}
+                      aria-pressed={expanded && spreadIndexForPhoto(i) === index}
+                      disabled={phase !== 'closed' && !ready}
+                      onClick={() => jumpToSpread(spreadIndexForPhoto(i))}
+                    >
+                      <Photo item={item} thumb />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {spreadCount > 0 ? (
+              <button
+                ref={toggleButton}
+                type="button"
+                className={`reader-toggle${expanded ? ' reader-toggle--close' : ' reader-toggle--open'}`}
+                disabled={motionBusy || phase === 'opening' || phase === 'closing'}
+                aria-label={expanded ? 'Close book' : labels.mediaViewerOpenCoverLabel || 'Open book'}
+                onClick={() => (expanded ? close() : openAt())}
+              >
+                <span className="reader-toggle__burst" aria-hidden="true">
+                  <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
+                </span>
+                <span className="reader-toggle__label">
+                  {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
+                </span>
+              </button>
+            ) : null}
+          </div>
         </div>
       )}
     </div>
