@@ -1,553 +1,393 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import BookSculpture from '@/components/book/BookSculpture'
-import MotionImage from '@/components/motion/MotionImage'
+import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
+import CurvedBookPage from '@/components/book/CurvedBookPage'
+import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
-const TURN_MS = 780
-const FLAT_FADE_MS = 320
-const LANDSCAPE_RATIO = 1.18
+const TURN = 780
+const PHOTO_WIDTH = 1200
 
-function formatViewerLabel(template, { index, total }) {
-  return String(template ?? '')
-    .replace(/\{index\}/g, String(index))
-    .replace(/\{total\}/g, String(total))
+function spreadIndexForPhoto(photoIndex) {
+  return Math.floor(photoIndex / 2)
 }
 
-function spreadAnchor(index, total) {
-  if (total <= 1) return 0
-  return index % 2 === 0 ? index : index - 1
+function spread(items, spreadIndex) {
+  const leftIndex = spreadIndex * 2
+  const rightIndex = Math.min(leftIndex + 1, items.length - 1)
+  return { left: items[leftIndex], right: items[rightIndex] }
 }
 
-function compositeBaseDuringTurn(fromLayout, toLayout) {
-  if (!fromLayout || !toLayout) return toLayout
-  if (fromLayout.mode === 'panorama' || toLayout.mode === 'panorama') return toLayout
-  // Keep the entire source spread visible under the leaf until the turn completes.
-  return { mode: 'pair', left: fromLayout.left, right: fromLayout.right }
+function wrapSpreadIndex(index, spreadCount, delta) {
+  return (index + delta + spreadCount) % spreadCount
 }
 
-function spreadLayout(items, index) {
-  const total = items.length
-  const focus = items[index]
-  if (!focus) return null
-  const anchor = spreadAnchor(index, total)
-  const rightIndex = total === 1 ? 0 : Math.min(anchor + 1, total - 1)
-  const left = items[anchor]
-  const right = items[rightIndex]
-  const meta = imageMeta(focus.image)
-  const landscape = meta.width / meta.height >= LANDSCAPE_RATIO
-  if (landscape) {
-    return { mode: 'panorama', panorama: focus, left, right }
-  }
-  return { mode: 'pair', left, right }
+function turnDirection(from, to, spreadCount) {
+  if (from === to) return 1
+  const forward = (to - from + spreadCount) % spreadCount
+  const backward = (from - to + spreadCount) % spreadCount
+  return forward <= backward ? 1 : -1
 }
 
-function preloadUrl(url) {
-  return new Promise((resolve) => {
-    if (!url) {
-      resolve()
-      return
-    }
-    const img = new Image()
-    img.onload = () => resolve()
-    img.onerror = () => resolve()
-    img.src = url
-  })
+function Photo({ item, thumb = false }) {
+  if (!item) return null
+  const meta = imageMeta(item.image)
+  return (
+    <Image
+      src={imageSrc(item.image, thumb ? 240 : PHOTO_WIDTH)}
+      unoptimized
+      width={meta.width}
+      height={meta.height}
+      alt={thumb ? '' : item.alt || 'Photograph by Jasiah Powers'}
+      loading={thumb ? 'lazy' : 'eager'}
+      draggable={false}
+      className={thumb ? 'reader-thumb-img' : 'reader-page-img'}
+    />
+  )
 }
 
-async function preloadSpread(items, index) {
-  const layout = spreadLayout(items, index)
-  if (!layout) return
-  const urls = []
-  if (layout.mode === 'panorama') {
-    urls.push(imageSrc(layout.panorama.image, 1600))
-  } else {
-    if (layout.left) urls.push(imageSrc(layout.left.image, 1400))
-    urls.push(imageSrc(layout.right.image, 1400))
-  }
-  await Promise.all(urls.map(preloadUrl))
+function preload(layout) {
+  return Promise.all(
+    [layout.left, layout.right]
+      .filter(Boolean)
+      .map(
+        (item) =>
+          new Promise((resolve) => {
+            const image = new window.Image()
+            const finish = () => {
+              clearTimeout(timeout)
+              image.onload = null
+              image.onerror = null
+              resolve()
+            }
+            const timeout = setTimeout(finish, 1200)
+            image.onload = finish
+            image.onerror = finish
+            image.src = imageSrc(item.image, PHOTO_WIDTH)
+          })
+      )
+  )
 }
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => setReduced(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
-  return reduced
+function Leaf({ turn }) {
+  if (!turn) return null
+  const forward = turn.dir > 0
+  return (
+    <div className={`reader-leaf reader-leaf--${forward ? 'next' : 'prev'}`} aria-hidden="true">
+      <div className="reader-leaf-face">
+        <CurvedBookPage
+          item={forward ? turn.from.right : turn.from.left}
+          side={forward ? 'right' : 'left'}
+          face="front"
+        />
+      </div>
+      <div className="reader-leaf-face reader-leaf-face--back">
+        <CurvedBookPage
+          item={forward ? turn.to.left : turn.to.right}
+          side={forward ? 'left' : 'right'}
+          face="back"
+        />
+      </div>
+    </div>
+  )
 }
 
-function useNarrowViewport() {
-  const [narrow, setNarrow] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 919px)')
-    const sync = () => setNarrow(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
-  return narrow
-}
-
-export default function BookMedia({ photos, viewer }) {
+export default function BookMedia({ photos, viewer, initialOpen = false }) {
   const items = (photos || []).filter((item) => item?.image?.asset)
-  const reducedMotion = usePrefersReducedMotion()
-  const narrow = useNarrowViewport()
-  const [viewIndex, setViewIndex] = useState(0)
-  const [open, setOpen] = useState(false)
+  const spreadCount = items.length ? Math.ceil(items.length / 2) : 0
+  const [phase, setPhase] = useState(initialOpen ? 'open' : 'closed')
+  const [index, setIndex] = useState(0)
   const [turn, setTurn] = useState(null)
-  const [flatFade, setFlatFade] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const touchRef = useRef({ x: 0, y: 0 })
-  const turnTimerRef = useRef(null)
-
-  const total = items.length
-  const safeIndex = total ? Math.min(viewIndex, total - 1) : 0
+  const [loading, setLoading] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [motionBusy, setMotionBusy] = useState(false)
+  const region = useRef(null)
+  const pose = useRef(null)
+  const spin = useRef(null)
+  const toggleButton = useRef(null)
+  const timer = useRef(null)
+  const busy = useRef(false)
+  const mounted = useRef(false)
+  const gesture = useRef(null)
+  const lastSwipe = useRef(0)
   const labels = viewer || {}
 
-  const clearTurnTimer = useCallback(() => {
-    if (turnTimerRef.current) {
-      window.clearTimeout(turnTimerRef.current)
-      turnTimerRef.current = null
+  useEffect(() => {
+    mounted.current = true
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    if (region.current) observer.observe(region.current)
+    if (initialOpen && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      requestAnimationFrame(() => primeSpinForOpen(spin.current))
     }
-  }, [])
+    return () => {
+      mounted.current = false
+      observer.disconnect()
+      clearTimeout(timer.current)
+    }
+  }, [initialOpen])
 
-  useEffect(() => clearTurnTimer, [clearTurnTimer])
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const focus = (ref) => requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
 
-  const goTo = useCallback(
-    async (index, { openBook = false } = {}) => {
-      if (!total || busy) return
-      const next = ((index % total) + total) % total
-
-      if (!open && !openBook) {
-        setViewIndex(next)
-        return
-      }
-
-      if (!open && openBook) {
-        setViewIndex(next)
-        setOpen(true)
-        return
-      }
-
-      if (next === safeIndex) return
-
-      if (open && spreadAnchor(safeIndex, total) === spreadAnchor(next, total)) {
-        setViewIndex(next)
-        return
-      }
-
-      const fromLayout = spreadLayout(items, safeIndex)
-      const toLayout = spreadLayout(items, next)
-      const usePanoramaFade =
-        reducedMotion ||
-        fromLayout?.mode === 'panorama' ||
-        toLayout?.mode === 'panorama'
-
-      setBusy(true)
-      await preloadSpread(items, next)
-
-      if (usePanoramaFade) {
-        setFlatFade({ from: safeIndex, to: next, show: 'from' })
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => setFlatFade((f) => (f ? { ...f, show: 'to' } : f)))
-        })
-        clearTurnTimer()
-        turnTimerRef.current = window.setTimeout(() => {
-          setViewIndex(next)
-          setFlatFade(null)
-          setBusy(false)
-          turnTimerRef.current = null
-        }, FLAT_FADE_MS)
-        return
-      }
-
-      const delta = (next - safeIndex + total) % total
-      const dir = delta <= total / 2 ? 'forward' : 'back'
-      setTurn({ from: safeIndex, to: next, dir })
-      clearTurnTimer()
-      turnTimerRef.current = window.setTimeout(() => {
-        setViewIndex(next)
-        setTurn(null)
-        setBusy(false)
-        turnTimerRef.current = null
-      }, TURN_MS)
-    },
-    [busy, clearTurnTimer, items, open, reducedMotion, safeIndex, total]
-  )
-
-  const step = useCallback(
-    (delta) => {
-      goTo(safeIndex + delta, { openBook: open })
-    },
-    [goTo, open, safeIndex]
-  )
-
-  const openBook = useCallback(() => {
-    if (!total) return
-    setOpen(true)
-  }, [total])
-
-  const onKeyDown = useCallback(
-    (event) => {
-      if (!total || busy) return
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        step(-1)
-      }
-      if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        step(1)
-      }
-      if ((event.key === 'Enter' || event.key === ' ') && !open) {
-        const target = event.target
-        if (target?.closest?.('.book-media__thumb')) return
-        event.preventDefault()
-        openBook()
-      }
-      if (event.key === 'Escape' && open) {
-        event.preventDefault()
-        setOpen(false)
-        setTurn(null)
-        setFlatFade(null)
-        setBusy(false)
-        clearTurnTimer()
-      }
-    },
-    [busy, clearTurnTimer, open, openBook, step, total]
-  )
-
-  const onTouchStart = useCallback((event) => {
-    const touch = event.touches[0]
-    if (!touch) return
-    touchRef.current = { x: touch.clientX, y: touch.clientY }
-  }, [])
-
-  const onTouchEnd = useCallback(
-    (event) => {
-      if (!total || busy) return
-      const touch = event.changedTouches[0]
-      if (!touch) return
-      const dx = touch.clientX - touchRef.current.x
-      const dy = touch.clientY - touchRef.current.y
-      if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy)) return
-      if (dx < 0) step(1)
-      else step(-1)
-    },
-    [busy, step, total]
-  )
-
-  if (!total) {
-    return (
-      <div className="book-media book-media--empty" aria-hidden="true">
-        <div className="book-media__world">
-          <BookSculpture className="book-media__sculpture" />
-        </div>
-        <span className="visually-hidden">{labels.mediaViewerRegionLabel}</span>
-      </div>
-    )
+  function openAt(target = 0) {
+    if (busy.current || phase !== 'closed' || !spreadCount) return
+    setIndex(target)
+    void preload(spread(items, target))
+    if (target + 1 < spreadCount) void preload(spread(items, target + 1))
+    if (reduced()) {
+      primeSpinForOpen(spin.current)
+      setPhase('open')
+      return
+    }
+    busy.current = true
+    setMotionBusy(true)
+    setPhase('opening')
+    void settleSpinForOpen(spin.current)
+    timer.current = setTimeout(() => {
+      busy.current = false
+      setMotionBusy(false)
+      setPhase('open')
+    }, BOOK_OPEN_MS)
   }
 
-  const thumbTemplate = labels.mediaViewerThumbLabel
-  const thumbLabel = (index) => {
-    const item = items[index]
-    const itemAlt = String(item?.alt ?? '').trim()
-    if (itemAlt) return itemAlt
-    return formatViewerLabel(thumbTemplate, { index: index + 1, total })
+  function close() {
+    if (busy.current || phase !== 'open') return
+    if (reduced()) {
+      settleSpinForClose(spin.current).finally(() => setPhase('closed'))
+      focus(toggleButton)
+      return
+    }
+    busy.current = true
+    setMotionBusy(true)
+    setPhase('closing')
+    void settleSpinForClose(spin.current)
+    timer.current = setTimeout(() => {
+      busy.current = false
+      setMotionBusy(false)
+      setPhase('closed')
+      focus(toggleButton)
+    }, BOOK_OPEN_MS)
   }
-  const pageStatus = formatViewerLabel(labels.mediaViewerPageStatus, {
-    index: safeIndex + 1,
-    total,
-  })
-  const openCoverLabel = formatViewerLabel(labels.mediaViewerOpenCoverLabel, {
-    index: safeIndex + 1,
-    total,
-  })
 
-  const displayIndex = turn ? turn.from : safeIndex
-  const ariaImage = items[safeIndex]
-  const ariaAlt = String(ariaImage?.alt ?? '').trim()
+  async function turnToSpread(next, dir) {
+    if (!spreadCount || busy.current) return
+    if (phase === 'closed') return openAt(next)
+    if (phase !== 'open') return
+    if (next === index && spreadCount < 2) return
+    if (reduced()) {
+      setIndex(next)
+      return
+    }
+    busy.current = true
+    setLoading(true)
+    const from = spread(items, index)
+    const to = spread(items, next)
+    await Promise.all([preload(from), preload(to)])
+    if (!mounted.current) return
+    setLoading(false)
+    setTurn({ from: spread(items, index), to, dir })
+    timer.current = setTimeout(() => {
+      setIndex(next)
+      setTurn(null)
+      busy.current = false
+      void preload(spread(items, wrapSpreadIndex(next, spreadCount, 1)))
+      void preload(spread(items, wrapSpreadIndex(next, spreadCount, -1)))
+    }, TURN)
+  }
 
-  const useFlatSpread = (reducedMotion && open) || Boolean(flatFade)
+  function step(delta) {
+    if (!spreadCount) return
+    const next = wrapSpreadIndex(index, spreadCount, delta)
+    if (phase === 'open' && next === index && spreadCount < 2) return
+    void turnToSpread(next, delta > 0 ? 1 : -1)
+  }
+
+  function jumpToSpread(target) {
+    if (!spreadCount) return
+    const next = ((target % spreadCount) + spreadCount) % spreadCount
+    if (phase === 'closed') return openAt(next)
+    if (next === index) return
+    void turnToSpread(next, turnDirection(index, next, spreadCount))
+  }
+
+  const expanded = phase === 'opening' || phase === 'open'
+  const ready = phase === 'open' && !turn && !loading
+  const resting = spread(items, index)
+  const left = turn
+    ? turn.dir > 0
+      ? turn.from.left
+      : turn.to.left
+    : resting.left
+  const right = turn
+    ? turn.dir > 0
+      ? turn.to.right
+      : turn.from.right
+    : resting.right
+  const liveStatus = loading
+    ? 'Loading photos'
+    : spreadCount
+      ? `Spread ${index + 1} of ${spreadCount}`
+      : 'Book preview'
 
   return (
     <div
-      className={`book-media${useFlatSpread ? ' book-media--flat' : ''}${narrow ? ' book-media--narrow' : ''}`}
+      ref={region}
       role="region"
-      aria-label={labels.mediaViewerRegionLabel}
-      tabIndex={0}
-      onKeyDown={onKeyDown}
+      aria-label={labels.mediaViewerRegionLabel || 'Interactive photo book'}
+      data-book-arrival={initialOpen ? 'true' : undefined}
+      tabIndex={initialOpen ? -1 : undefined}
+      className={`book-reader book-reader--${phase}${visible ? '' : ' book-reader--paused'}`}
+      onKeyDown={(event) => {
+        if (phase !== 'open') return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault()
+          step(event.key === 'ArrowRight' ? 1 : -1)
+        }
+      }}
     >
-      <div className="book-media__shell">
-        {total > 1 ? (
+      <div className={`reader-shell${expanded ? ' reader-shell--open' : ''}`}>
+        {expanded && spreadCount > 1 ? (
           <button
             type="button"
-            className="book-media__nav book-media__nav--prev"
-            aria-label={labels.mediaViewerPreviousLabel}
-            disabled={busy}
+            className="reader-nav reader-nav--prev"
+            aria-label={labels.mediaViewerPreviousLabel || 'Previous spread'}
+            disabled={!ready}
             onClick={() => step(-1)}
           />
         ) : null}
-
         <div
-          className="book-media__stage"
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
+          className="reader-stage"
+          onTouchStart={(event) => {
+            const t = event.touches[0]
+            gesture.current = t ? [t.clientX, t.clientY] : null
+          }}
+          onTouchEnd={(event) => {
+            const t = event.changedTouches[0]
+            if (!t || !gesture.current || !ready) return
+            const dx = t.clientX - gesture.current[0]
+            const dy = t.clientY - gesture.current[1]
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+              lastSwipe.current = Date.now()
+              step(dx < 0 ? 1 : -1)
+            }
+          }}
         >
-          {useFlatSpread ? (
-            <FlatSpread
-              items={items}
-              index={safeIndex}
-              fade={flatFade}
-              ariaAlt={ariaAlt}
-            />
-          ) : (
-            <div
-              className={`book-media__world${open ? ' book-media__world--open' : ''}`}
-            >
-              <div className="book-media__closed" aria-hidden={open}>
-                <button
-                  type="button"
-                  className="book-media__cover-open"
-                  aria-label={openCoverLabel}
-                  onClick={openBook}
-                >
-                  <BookSculpture className="book-media__sculpture" />
-                </button>
+          <div className="reader-shadow" aria-hidden="true" />
+          <div className="reader-perspective">
+            <div className="reader-center">
+              <div className="reader-pose" ref={pose}>
+                <div className="reader-spin" ref={spin}>
+                  <div className="reader-assembly">
+                    <div className="reader-block">
+                      <span className="reader-back-board" />
+                      <span className="reader-block-spine" />
+                      <span className="reader-block-edge" />
+                      <span className="reader-block-head" />
+                      <span className="reader-block-foot" />
+                      <div className="reader-paper">
+                        <CurvedBookPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
+                      </div>
+                    </div>
+                    <div className="reader-hinged-cover">
+                      <span className="reader-cover-outside" />
+                      <div className="reader-cover-inside">
+                        <CurvedBookPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
+                      </div>
+                    </div>
+                    <Leaf turn={turn} />
+                  </div>
+                </div>
               </div>
-              <OpenBookSpread
-                open={open}
-                turn={turn}
-                items={items}
-                viewIndex={displayIndex}
-                ariaAlt={ariaAlt}
+            </div>
+          </div>
+          {phase === 'closed' && (
+            <button
+              type="button"
+              className="reader-hit"
+              aria-label="Open Let’s Figure It Out"
+              title="Open book"
+              onClick={() => openAt()}
+            />
+          )}
+          {expanded && spreadCount > 1 && (
+            <div className="reader-page-hits">
+              <button
+                type="button"
+                aria-label="Turn to previous spread"
+                disabled={!ready}
+                onClick={() => {
+                  if (Date.now() - lastSwipe.current > 450) step(-1)
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Turn to next spread"
+                disabled={!ready}
+                onClick={() => {
+                  if (Date.now() - lastSwipe.current > 450) step(1)
+                }}
               />
             </div>
           )}
         </div>
-
-        {total > 1 ? (
+        {expanded && spreadCount > 1 ? (
           <button
             type="button"
-            className="book-media__nav book-media__nav--next"
-            aria-label={labels.mediaViewerNextLabel}
-            disabled={busy}
+            className="reader-nav reader-nav--next"
+            aria-label={labels.mediaViewerNextLabel || 'Next spread'}
+            disabled={!ready}
             onClick={() => step(1)}
           />
         ) : null}
       </div>
-
       <p className="visually-hidden" aria-live="polite">
-        {pageStatus}
+        {liveStatus}
       </p>
-
-      <div className="book-media__thumbs-track">
-        <ul className="book-media__thumbs" role="list">
-          {items.map((item, index) => {
-            const thumbMeta = imageMeta(item.image)
-            const isSelected = index === safeIndex
-            return (
-              <li key={`${item.image.asset._ref || 'photo'}-${index}`}>
-                <button
-                  type="button"
-                  className={`book-media__thumb${isSelected ? ' book-media__thumb--selected' : ''}`}
-                  aria-pressed={isSelected}
-                  aria-label={thumbLabel(index)}
-                  disabled={busy}
-                  onClick={() => goTo(index, { openBook: true })}
-                >
-                  <MotionImage
-                    src={imageSrc(item.image, 240)}
-                    alt=""
-                    width={thumbMeta.width}
-                    height={thumbMeta.height}
-                    sizes="72px"
-                    loading={index > 3 ? 'lazy' : undefined}
-                    aria-hidden
-                    className="book-media__thumb-img"
-                  />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </div>
-  )
-}
-
-function FlatSpread({ items, index, fade, ariaAlt }) {
-  if (!fade) {
-    const layout = spreadLayout(items, index)
-    if (!layout) return null
-    return (
-      <figure className="book-media__flat">
-        <SpreadPages
-          layout={layout}
-          priority
-          ariaAlt={ariaAlt}
-          sizes="(max-width: 919px) 96vw, 44rem"
-        />
-      </figure>
-    )
-  }
-  return (
-    <figure className="book-media__flat book-media__flat--fading">
-      <div
-        className={`book-media__flat-layer${fade.show === 'from' ? ' book-media__flat-layer--top' : ''}`}
-      >
-        <SpreadPages
-          layout={spreadLayout(items, fade.from)}
-          ariaAlt={ariaAlt}
-          sizes="(max-width: 919px) 96vw, 44rem"
-        />
-      </div>
-      <div
-        className={`book-media__flat-layer${fade.show === 'to' ? ' book-media__flat-layer--top' : ''}`}
-      >
-        <SpreadPages
-          layout={spreadLayout(items, fade.to)}
-          ariaAlt={ariaAlt}
-          sizes="(max-width: 919px) 96vw, 44rem"
-        />
-      </div>
-    </figure>
-  )
-}
-
-function OpenBookSpread({ open, turn, items, viewIndex, ariaAlt }) {
-  const spreadClass = [
-    'book-media__open',
-    open ? 'book-media__open--visible' : '',
-    turn ? `book-media__open--turn-${turn.dir}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  const fromLayout = turn ? spreadLayout(items, turn.from) : null
-  const toLayout = turn ? spreadLayout(items, turn.to) : null
-  const baseLayout = turn
-    ? compositeBaseDuringTurn(fromLayout, toLayout, turn.dir)
-    : spreadLayout(items, viewIndex)
-
-  return (
-    <div className={spreadClass} aria-hidden={!open}>
-      <div className="book-media__open-scene">
-        <div className="book-media__open-volume">
-          <span className="book-media__open-shadow" aria-hidden="true" />
-          <span className="book-media__open-board book-media__open-board--left" aria-hidden="true" />
-          <span className="book-media__open-board book-media__open-board--right" aria-hidden="true" />
-          <span className="book-media__open-fore-edge" aria-hidden="true" />
-          <span className="book-media__open-head-edge" aria-hidden="true" />
-          <span className="book-media__open-foot-edge" aria-hidden="true" />
-
-          <div className="book-media__open-sheets">
-            <span className="book-media__open-gutter" aria-hidden="true" />
-
-            {baseLayout ? (
-              <>
-                <h2 className="visually-hidden">{ariaAlt || 'Book spread'}</h2>
-                <div className="book-media__open-base">
-                  <SpreadPages
-                    layout={baseLayout}
-                    priority={!turn && viewIndex === 0}
-                    sizes="(max-width: 919px) 46vw, 21rem"
-                  />
-                </div>
-              </>
+      {(items.length > 0 || spreadCount > 0) && (
+        <div className="reader-footer">
+          <div className="reader-footer__cluster">
+            {items.length > 0 ? (
+              <ul className="reader-thumbs" aria-label="Jump to photo">
+                {items.map((item, i) => (
+                  <li key={`${item.image.asset._ref || 'photo'}-${i}`}>
+                    <button
+                      type="button"
+                      aria-label={item.alt || `Photo ${i + 1}`}
+                      aria-pressed={expanded && spreadIndexForPhoto(i) === index}
+                      disabled={phase !== 'closed' && !ready}
+                      onClick={() => jumpToSpread(spreadIndexForPhoto(i))}
+                    >
+                      <Photo item={item} thumb />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             ) : null}
-
-            {turn && fromLayout && toLayout ? (
-              <TurningLeaf
-                dir={turn.dir}
-                fromLayout={fromLayout}
-                toLayout={toLayout}
-              />
+            {spreadCount > 0 ? (
+              <button
+                ref={toggleButton}
+                type="button"
+                className={`reader-toggle${expanded ? ' reader-toggle--close' : ' reader-toggle--open'}`}
+                disabled={motionBusy || phase === 'opening' || phase === 'closing'}
+                aria-label={expanded ? 'Close book' : labels.mediaViewerOpenCoverLabel || 'Open book'}
+                onClick={() => (expanded ? close() : openAt())}
+              >
+                <span className="reader-toggle__burst" aria-hidden="true">
+                  <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
+                </span>
+                <span className="reader-toggle__label">
+                  {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
+                </span>
+              </button>
             ) : null}
           </div>
         </div>
-      </div>
+      )}
     </div>
-  )
-}
-
-function TurningLeaf({ dir, fromLayout, toLayout }) {
-  const side = dir === 'forward' ? 'right' : 'left'
-  return (
-    <div
-      className={`book-media__open-leaf book-media__open-leaf--${side} book-media__open-leaf--active`}
-      aria-hidden="true"
-    >
-      <span className="book-media__open-leaf-shade" />
-      <span className="book-media__open-leaf-face book-media__open-leaf-face--front">
-        <LeafFace layout={fromLayout} side={dir === 'forward' ? 'right' : 'left'} />
-      </span>
-      <span className="book-media__open-leaf-face book-media__open-leaf-face--back">
-        <LeafFace layout={toLayout} side={dir === 'forward' ? 'left' : 'left'} />
-      </span>
-    </div>
-  )
-}
-
-function LeafFace({ layout, side }) {
-  if (layout.mode === 'panorama') {
-    return <PagePhoto item={layout.panorama} className="book-media__open-photo" sizes="21rem" />
-  }
-  if (side === 'right') {
-    return <PagePhoto item={layout.right} className="book-media__open-photo" sizes="21rem" />
-  }
-  return <PagePhoto item={layout.left} className="book-media__open-photo" sizes="21rem" />
-}
-
-function SpreadPages({ layout, priority, ariaAlt, sizes = '21rem' }) {
-  if (layout.mode === 'panorama') {
-    return (
-      <div className="book-media__open-panorama">
-        <PagePhoto
-          item={layout.panorama}
-          className="book-media__open-photo book-media__open-photo--panorama"
-          priority={priority}
-          sizes={`(max-width: 919px) 92vw, 44rem`}
-          alt={ariaAlt}
-        />
-      </div>
-    )
-  }
-  return (
-    <>
-      <div className="book-media__open-page book-media__open-page--left">
-        <PagePhoto item={layout.left} className="book-media__open-photo" priority={priority} sizes={sizes} />
-      </div>
-      <div className="book-media__open-page book-media__open-page--right">
-        <PagePhoto
-          item={layout.right}
-          className="book-media__open-photo"
-          priority={priority}
-          sizes={sizes}
-          alt={ariaAlt}
-        />
-      </div>
-    </>
-  )
-}
-
-function PagePhoto({ item, className, priority, sizes, alt }) {
-  const meta = imageMeta(item.image)
-  const resolvedAlt = alt !== undefined ? alt : String(item.alt ?? '').trim()
-  return (
-    <MotionImage
-      src={imageSrc(item.image, 1600)}
-      alt={resolvedAlt}
-      width={meta.width}
-      height={meta.height}
-      sizes={sizes}
-      priority={priority}
-      loading={priority ? undefined : 'lazy'}
-      className={className}
-    />
   )
 }
