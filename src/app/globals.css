@@ -2383,7 +2383,7 @@ code {
 /* Shared book rig: the right block and hinged front board stay connected
    through closed idle, opening, browsing, and closing. */
 .book-reader { position:relative; width:100%; min-width:0; display:grid; gap:10px; }
-.reader-stage { position:relative; width:100%; aspect-ratio:1.21; container-type:inline-size; touch-action:pan-y; isolation:isolate; }
+.reader-stage { position:relative; width:100%; aspect-ratio:1.21; container-type:inline-size; touch-action:pan-y; isolation:isolate; overflow:visible; }
 .reader-perspective { position:absolute; width:var(--reader-scene-width,90%); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width,90%)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; }
 .reader-center,.reader-pose,.reader-spin,.reader-assembly { position:absolute; inset:0; transform-style:preserve-3d; }
 .reader-center { transform:translateX(var(--reader-closed-offset,-25%)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
@@ -2391,7 +2391,7 @@ code {
 .book-reader--opening .reader-center,
 .book-reader--open .reader-center { transform:translateX(var(--reader-open-offset,-7%)); }
 .book-reader--closing .reader-center { transform:translateX(var(--reader-closed-offset,-25%)); }
-.reader-assembly { --paper-depth:clamp(7px,3.4cqw,25px); --board:#111419; --page-stock:#ebe5d9; }
+.reader-assembly { --paper-depth:clamp(10px,4.2cqw,32px); --board:#111419; --page-stock:#ebe5d9; }
 .reader-block,.reader-hinged-cover { position:absolute; top:0; bottom:0; left:50%; width:50%; transform-style:preserve-3d; }
 .reader-block > span,.reader-cover-outside,.reader-cover-inside,.reader-paper { position:absolute; display:block; inset:0; }
 .reader-back-board { background:#111419 url('/book/back.webp') center/100% 100% no-repeat; transform:rotateY(180deg) translateZ(var(--paper-depth)); backface-visibility:hidden; border-radius:2px; box-shadow:0 0 0 2px var(--board); }
@@ -2401,11 +2401,11 @@ code {
 .reader-block > .reader-block-head,.reader-block > .reader-block-foot { height:var(--paper-depth); background:repeating-linear-gradient(0deg,#eae4d7 0 2px,#bcb4a6 2px 3px); }
 .reader-block > .reader-block-head { bottom:100%; top:auto; transform-origin:center bottom; transform:rotateX(90deg); }
 .reader-block > .reader-block-foot { top:100%; bottom:auto; transform-origin:center top; transform:rotateX(-90deg); }
-.reader-paper,.reader-cover-inside,.reader-leaf-face { background:var(--page-stock); overflow:hidden; transform-style:preserve-3d; }
+.reader-paper,.reader-cover-inside,.reader-leaf-face { background:var(--page-stock); overflow:visible; transform-style:preserve-3d; }
 .reader-paper,.reader-cover-inside { backface-visibility:hidden; }
 .reader-leaf-face { backface-visibility:hidden; }
 .reader-paper { box-shadow:0 0 0 2px var(--board); }
-.reader-page-surface { position:absolute; inset:0; overflow:hidden; background:var(--page-stock); }
+.reader-page-surface { position:absolute; inset:0; overflow:visible; background:var(--page-stock); }
 .reader-page-surface canvas { display:block; width:100% !important; height:100% !important; }
 .reader-page-img,.reader-endpaper { display:block; width:100%; height:100%; object-fit:cover; background:var(--page-stock); }
 .reader-endpaper { background:radial-gradient(ellipse at 35% 20%,#f6f0e5,#ded5c6); }
@@ -2575,6 +2575,9 @@ code {
   .book-product__media .book-reader--open .reader-perspective,
   .book-product__media .book-reader--closing .reader-perspective { width: 84%; }
   .book-product__media .book-reader--closed .reader-pose { animation: reader-idle-shop 5.6s ease-in-out infinite; }
+  .book-product__media .book-reader--opening .reader-pose,
+  .book-product__media .book-reader--open .reader-pose,
+  .book-product__media .book-reader--closing .reader-pose { animation: reader-idle-shop-open 5.6s ease-in-out infinite; }
   .book-product__media .reader-footer .reader-thumbs {
     justify-content: flex-start;
     flex-wrap: nowrap;
@@ -2583,6 +2586,10 @@ code {
 @keyframes reader-idle-shop {
   0%,100% { transform:translateY(1%) rotateZ(7deg) rotateX(9deg) rotateY(-22deg); }
   50% { transform:translateY(-1%) rotateZ(4deg) rotateX(7deg) rotateY(-12deg); }
+}
+@keyframes reader-idle-shop-open {
+  0%,100% { transform:translateY(1%) rotateZ(3deg) rotateX(17deg) rotateY(-5deg); }
+  50% { transform:translateY(-1%) rotateZ(2deg) rotateX(14deg) rotateY(-1deg); }
 }
 .reader-toggle {
   --burst-star: polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%);

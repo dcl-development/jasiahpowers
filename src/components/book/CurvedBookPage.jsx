@@ -4,10 +4,11 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { imageMeta, imageSrc } from '@/lib/image'
 import { applyCoverTexture, createPageMesh } from '@/components/book/buildCurvedPageMesh'
+import { fitPageMeshToFootprint, frameOpenPage, layoutPageCanvas } from '@/components/book/pageScene'
 
 const PHOTO_WIDTH = 1800
 
-export default function CurvedBookPage({ item, side, face = 'front' }) {
+export default function CurvedBookPage({ item, side, face = 'front', leaf = false }) {
   const hostRef = useRef(null)
   const assetRef = item?.image?.asset?._ref
 
@@ -21,20 +22,20 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20)
-    camera.position.set(0, 0.04, 2.65)
-    camera.lookAt(0, 0.03, 0)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(renderer.domElement)
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.9))
-    const key = new THREE.DirectionalLight(0xfff8ef, 0.28)
-    key.position.set(side === 'right' ? -2.2 : 2.2, 1.6, 2.8)
-    const rim = new THREE.DirectionalLight(0xffffff, 0.12)
-    rim.position.set(0, 0.5, -1.5)
-    scene.add(key, rim)
+    scene.add(new THREE.AmbientLight(0xfff9f2, 0.72))
+    const key = new THREE.DirectionalLight(0xfff4e8, 0.52)
+    key.position.set(side === 'right' ? -1.4 : 1.4, 2.4, 2.6)
+    const fill = new THREE.DirectionalLight(0xffffff, 0.14)
+    fill.position.set(0, -0.6, 2)
+    const gutter = new THREE.DirectionalLight(0xe8dfd0, 0.22)
+    gutter.position.set(side === 'right' ? 2.4 : -2.4, 0.2, 1.2)
+    scene.add(key, fill, gutter)
 
     let mesh = null
 
@@ -43,12 +44,9 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
     }
 
     const resize = () => {
-      const w = host.clientWidth
-      const h = host.clientHeight
-      if (!w || !h) return
-      renderer.setSize(w, h, false)
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
+      const aspect = layoutPageCanvas(host, renderer)
+      if (!aspect || !mesh) return
+      frameOpenPage(camera, mesh, side, aspect)
       render()
     }
 
@@ -63,8 +61,8 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
         const imgW = texture.image?.naturalWidth || meta.width || 1200
         const imgH = texture.image?.naturalHeight || meta.height || 1600
         applyCoverTexture(texture, imgW, imgH, 1.62, 2.08)
-        mesh = createPageMesh(texture, side)
-        if (face === 'back') mesh.rotation.y = Math.PI
+        mesh = createPageMesh(texture, side, { leaf })
+        fitPageMeshToFootprint(mesh)
         scene.add(mesh)
         resize()
       },
@@ -88,7 +86,7 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [assetRef, side, face, item?.image])
+  }, [assetRef, side, face, leaf, item?.image])
 
   return (
     <div

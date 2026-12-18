@@ -7,6 +7,7 @@ import CurvedBookPage from '@/components/book/CurvedBookPage'
 import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
 const TURN = 780
+const STATIONARY_REVEAL_MS = Math.round(TURN * 0.58)
 const PHOTO_WIDTH = 1200
 
 function spreadIndexForPhoto(photoIndex) {
@@ -28,6 +29,22 @@ function turnDirection(from, to, spreadCount) {
   const forward = (to - from + spreadCount) % spreadCount
   const backward = (from - to + spreadCount) % spreadCount
   return forward <= backward ? 1 : -1
+}
+
+/** Stationary pages under the leaf: destination where already exposed, source until the leaf covers the rest. */
+function stationaryDuringTurn(turn) {
+  if (!turn) return null
+  const { from, to, dir, revealStationary } = turn
+  if (dir > 0) {
+    return {
+      left: revealStationary ? to.left : from.left,
+      right: to.right,
+    }
+  }
+  return {
+    left: to.left,
+    right: revealStationary ? to.right : from.right,
+  }
 }
 
 function Photo({ item, thumb = false }) {
@@ -80,6 +97,7 @@ function Leaf({ turn }) {
           item={forward ? turn.from.right : turn.from.left}
           side={forward ? 'right' : 'left'}
           face="front"
+          leaf
         />
       </div>
       <div className="reader-leaf-face reader-leaf-face--back">
@@ -87,6 +105,7 @@ function Leaf({ turn }) {
           item={forward ? turn.to.left : turn.to.right}
           side={forward ? 'left' : 'right'}
           face="back"
+          leaf
         />
       </div>
     </div>
@@ -107,6 +126,7 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
   const spin = useRef(null)
   const toggleButton = useRef(null)
   const timer = useRef(null)
+  const revealTimer = useRef(null)
   const busy = useRef(false)
   const mounted = useRef(false)
   const gesture = useRef(null)
@@ -124,6 +144,7 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
       mounted.current = false
       observer.disconnect()
       clearTimeout(timer.current)
+      clearTimeout(revealTimer.current)
     }
   }, [initialOpen])
 
@@ -186,8 +207,22 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
     await Promise.all([preload(from), preload(to)])
     if (!mounted.current) return
     setLoading(false)
-    setTurn({ from: spread(items, index), to, dir })
+    clearTimeout(revealTimer.current)
+    setTurn({
+      from: spread(items, index),
+      to,
+      dir,
+      revealStationary: false,
+    })
+    revealTimer.current = setTimeout(() => {
+      setTurn((current) =>
+        current && !current.revealStationary
+          ? { ...current, revealStationary: true }
+          : current
+      )
+    }, STATIONARY_REVEAL_MS)
     timer.current = setTimeout(() => {
+      clearTimeout(revealTimer.current)
       setIndex(next)
       setTurn(null)
       busy.current = false
@@ -214,16 +249,9 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
   const expanded = phase === 'opening' || phase === 'open'
   const ready = phase === 'open' && !turn && !loading
   const resting = spread(items, index)
-  const left = turn
-    ? turn.dir > 0
-      ? turn.from.left
-      : turn.to.left
-    : resting.left
-  const right = turn
-    ? turn.dir > 0
-      ? turn.to.right
-      : turn.from.right
-    : resting.right
+  const underTurn = stationaryDuringTurn(turn)
+  const left = underTurn ? underTurn.left : resting.left
+  const right = underTurn ? underTurn.right : resting.right
   const liveStatus = loading
     ? 'Loading photos'
     : spreadCount
@@ -290,13 +318,13 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                       <span className="reader-block-head" />
                       <span className="reader-block-foot" />
                       <div className="reader-paper">
-                        <CurvedBookPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
+                        <CurvedBookPage key="stationary-right" item={right} side="right" />
                       </div>
                     </div>
                     <div className="reader-hinged-cover">
                       <span className="reader-cover-outside" />
                       <div className="reader-cover-inside">
-                        <CurvedBookPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
+                        <CurvedBookPage key="stationary-left" item={left} side="left" />
                       </div>
                     </div>
                     <Leaf turn={turn} />

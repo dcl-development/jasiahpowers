@@ -20,28 +20,46 @@ export function applyCoverTexture(texture, imageWidth, imageHeight, planeWidth, 
   }
 }
 
-export function bendPageGeometry(geometry, side, width, height) {
+export function bendPageGeometry(geometry, side, width, height, { leaf = false } = {}) {
   const positions = geometry.attributes.position
+  const maxAngle = (leaf ? 0.54 : 0.5) * Math.PI
+  const radius = width / Math.sin(maxAngle)
+  const dipAmp = height * (leaf ? 0.09 : 0.075)
+  const gutterX = side === 'right' ? -width / 2 : width / 2
+
   for (let i = 0; i < positions.count; i += 1) {
     const x = positions.getX(i)
-    const u = (x + width / 2) / width
-    const fromGutter = side === 'right' ? u : 1 - u
-    const bow = fromGutter ** 1.1
     const y = positions.getY(i)
-    const z = positions.getZ(i)
-    positions.setY(i, y + height * 0.09 * bow)
-    positions.setZ(i, z - width * 0.06 * (1 - fromGutter) ** 1.2)
+    const dist =
+      side === 'right' ? Math.max(0, x - gutterX) : Math.max(0, gutterX - x)
+    const t = Math.min(1, dist / width)
+    const angle = maxAngle * Math.pow(t, 0.84)
+    const lifted =
+      side === 'right'
+        ? gutterX + radius * Math.sin(angle)
+        : gutterX - radius * Math.sin(angle)
+    const zBow = radius * (1 - Math.cos(angle))
+    const yArch = height * 0.19 * Math.pow(t, 1.05)
+    const yDip = dipAmp * Math.exp(-t * 11)
+
+    positions.setX(i, lifted)
+    positions.setY(i, y + yArch - yDip)
+    positions.setZ(i, zBow)
   }
   geometry.computeVertexNormals()
 }
 
-export function createPageMesh(texture, side, { width = 1.62, height = 2.08, segmentsX = 64 } = {}) {
-  const geometry = new THREE.PlaneGeometry(width, height, segmentsX, 10)
-  bendPageGeometry(geometry, side, width, height)
+export function createPageMesh(
+  texture,
+  side,
+  { width = 1.62, height = 2.08, segmentsX = 96, segmentsY = 22, leaf = false } = {}
+) {
+  const geometry = new THREE.PlaneGeometry(width, height, segmentsX, segmentsY)
+  bendPageGeometry(geometry, side, width, height, { leaf })
   const material = new THREE.MeshStandardMaterial({
     map: texture,
     side: THREE.DoubleSide,
-    roughness: 0.96,
+    roughness: 0.94,
     metalness: 0,
   })
   return new THREE.Mesh(geometry, material)
