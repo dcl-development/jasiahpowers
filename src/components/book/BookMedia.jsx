@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
-import CurvedPage from '@/components/book/CurvedPage'
+import CurvedBookPage from '@/components/book/CurvedBookPage'
 import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
 const TURN = 780
@@ -76,10 +76,18 @@ function Leaf({ turn }) {
   return (
     <div className={`reader-leaf reader-leaf--${forward ? 'next' : 'prev'}`} aria-hidden="true">
       <div className="reader-leaf-face">
-        <CurvedPage item={forward ? turn.from.right : turn.from.left} side={forward ? 'right' : 'left'} />
+        <CurvedBookPage
+          item={forward ? turn.from.right : turn.from.left}
+          side={forward ? 'right' : 'left'}
+          face="front"
+        />
       </div>
       <div className="reader-leaf-face reader-leaf-face--back">
-        <CurvedPage item={forward ? turn.to.left : turn.to.right} side={forward ? 'left' : 'right'} />
+        <CurvedBookPage
+          item={forward ? turn.to.left : turn.to.right}
+          side={forward ? 'left' : 'right'}
+          face="back"
+        />
       </div>
     </div>
   )
@@ -282,13 +290,13 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                       <span className="reader-block-head" />
                       <span className="reader-block-foot" />
                       <div className="reader-paper">
-                        <CurvedPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
+                        <CurvedBookPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
                       </div>
                     </div>
                     <div className="reader-hinged-cover">
                       <span className="reader-cover-outside" />
                       <div className="reader-cover-inside">
-                        <CurvedPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
+                        <CurvedBookPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
                       </div>
                     </div>
                     <Leaf turn={turn} />
