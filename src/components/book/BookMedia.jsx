@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
 import CurvedBookPage from '@/components/book/CurvedBookPage'
+import { BOOK_PAGE_PHOTO_WIDTH, preloadBookSpread } from '@/components/book/bookPagePhotos'
 import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
 const TURN = 780
-const PHOTO_WIDTH = 1200
+const THUMB_WIDTH = 240
 
 function spreadIndexForPhoto(photoIndex) {
   return Math.floor(photoIndex / 2)
@@ -35,7 +36,7 @@ function Photo({ item, thumb = false }) {
   const meta = imageMeta(item.image)
   return (
     <Image
-      src={imageSrc(item.image, thumb ? 240 : PHOTO_WIDTH)}
+      src={imageSrc(item.image, thumb ? THUMB_WIDTH : BOOK_PAGE_PHOTO_WIDTH)}
       unoptimized
       width={meta.width}
       height={meta.height}
@@ -44,29 +45,6 @@ function Photo({ item, thumb = false }) {
       draggable={false}
       className={thumb ? 'reader-thumb-img' : 'reader-page-img'}
     />
-  )
-}
-
-function preload(layout) {
-  return Promise.all(
-    [layout.left, layout.right]
-      .filter(Boolean)
-      .map(
-        (item) =>
-          new Promise((resolve) => {
-            const image = new window.Image()
-            const finish = () => {
-              clearTimeout(timeout)
-              image.onload = null
-              image.onerror = null
-              resolve()
-            }
-            const timeout = setTimeout(finish, 1200)
-            image.onload = finish
-            image.onerror = finish
-            image.src = imageSrc(item.image, PHOTO_WIDTH)
-          })
-      )
   )
 }
 
@@ -133,8 +111,8 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
   function openAt(target = 0) {
     if (busy.current || phase !== 'closed' || !spreadCount) return
     setIndex(target)
-    void preload(spread(items, target))
-    if (target + 1 < spreadCount) void preload(spread(items, target + 1))
+    void preloadBookSpread(spread(items, target))
+    if (target + 1 < spreadCount) void preloadBookSpread(spread(items, target + 1))
     if (reduced()) {
       primeSpinForOpen(spin.current)
       setPhase('open')
@@ -183,7 +161,7 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
     setLoading(true)
     const from = spread(items, index)
     const to = spread(items, next)
-    await Promise.all([preload(from), preload(to)])
+    await Promise.all([preloadBookSpread(from), preloadBookSpread(to)])
     if (!mounted.current) return
     setLoading(false)
     setTurn({ from: spread(items, index), to, dir })
@@ -191,8 +169,8 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
       setIndex(next)
       setTurn(null)
       busy.current = false
-      void preload(spread(items, wrapSpreadIndex(next, spreadCount, 1)))
-      void preload(spread(items, wrapSpreadIndex(next, spreadCount, -1)))
+      void preloadBookSpread(spread(items, wrapSpreadIndex(next, spreadCount, 1)))
+      void preloadBookSpread(spread(items, wrapSpreadIndex(next, spreadCount, -1)))
     }, TURN)
   }
 
@@ -290,13 +268,13 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                       <span className="reader-block-head" />
                       <span className="reader-block-foot" />
                       <div className="reader-paper">
-                        <CurvedBookPage key={right?.image?.asset?._ref || 'right'} item={right} side="right" />
+                        <CurvedBookPage key="reader-right" item={right} side="right" />
                       </div>
                     </div>
                     <div className="reader-hinged-cover">
                       <span className="reader-cover-outside" />
                       <div className="reader-cover-inside">
-                        <CurvedBookPage key={left?.image?.asset?._ref || 'left'} item={left} side="left" />
+                        <CurvedBookPage key="reader-left" item={left} side="left" />
                       </div>
                     </div>
                     <Leaf turn={turn} />

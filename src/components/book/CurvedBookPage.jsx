@@ -1,23 +1,27 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { imageMeta, imageSrc } from '@/lib/image'
+import { imageMeta } from '@/lib/image'
 import { applyCoverTexture, createPageMesh } from '@/components/book/buildCurvedPageMesh'
+import { getCachedBookPageImage, preloadBookPageImage } from '@/components/book/bookPagePhotos'
 
-const PHOTO_WIDTH = 1800
+function disposeMesh(mesh) {
+  if (!mesh) return
+  mesh.geometry.dispose()
+  mesh.material.map?.dispose()
+  mesh.material.dispose()
+}
 
 export default function CurvedBookPage({ item, side, face = 'front' }) {
   const hostRef = useRef(null)
+  const glRef = useRef(null)
+  const meshRef = useRef(null)
   const assetRef = item?.image?.asset?._ref
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = hostRef.current
-    if (!host || !item?.image?.asset) return
-
-    const src = imageSrc(item.image, PHOTO_WIDTH)
-    const meta = imageMeta(item.image)
-    let disposed = false
+    if (!host) return
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20)
@@ -36,8 +40,6 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
     rim.position.set(0, 0.5, -1.5)
     scene.add(key, rim)
 
-    let mesh = null
-
     const render = () => {
       renderer.render(scene, camera)
     }
@@ -52,43 +54,61 @@ export default function CurvedBookPage({ item, side, face = 'front' }) {
       render()
     }
 
-    const loader = new THREE.TextureLoader()
-    loader.load(
-      src,
-      (texture) => {
-        if (disposed) {
-          texture.dispose()
-          return
-        }
-        const imgW = texture.image?.naturalWidth || meta.width || 1200
-        const imgH = texture.image?.naturalHeight || meta.height || 1600
-        applyCoverTexture(texture, imgW, imgH, 1.62, 2.08)
-        mesh = createPageMesh(texture, side)
-        if (face === 'back') mesh.rotation.y = Math.PI
-        scene.add(mesh)
-        resize()
-      },
-      undefined,
-      () => {
-        if (!disposed) render()
-      }
-    )
-
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(host)
 
+    glRef.current = { scene, camera, renderer, render, resize }
+
     return () => {
-      disposed = true
       resizeObserver.disconnect()
-      if (mesh) {
-        mesh.geometry.dispose()
-        mesh.material.map?.dispose()
-        mesh.material.dispose()
-      }
+      disposeMesh(meshRef.current)
+      meshRef.current = null
       renderer.dispose()
       renderer.domElement.remove()
+      glRef.current = null
     }
-  }, [assetRef, side, face, item?.image])
+  }, [side, face])
+
+  useLayoutEffect(() => {
+    const gl = glRef.current
+    if (!gl || !item?.image?.asset) return
+
+    const meta = imageMeta(item.image)
+    let cancelled = false
+
+    const paint = (image) => {
+      if (cancelled || !glRef.current || !image) return
+
+      const { scene, render, resize } = glRef.current
+      disposeMesh(meshRef.current)
+      meshRef.current = null
+
+      const texture = new THREE.Texture(image)
+      texture.needsUpdate = true
+      const imgW = image.naturalWidth || meta.width || 1200
+      const imgH = image.naturalHeight || meta.height || 1600
+      applyCoverTexture(texture, imgW, imgH, 1.62, 2.08)
+      const mesh = createPageMesh(texture, side)
+      scene.add(mesh)
+      meshRef.current = mesh
+      resize()
+      render()
+    }
+
+    const cached = getCachedBookPageImage(item)
+    if (cached) {
+      paint(cached)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    void preloadBookPageImage(item).then((image) => paint(image))
+
+    return () => {
+      cancelled = true
+    }
+  }, [assetRef, side, item])
 
   return (
     <div
