@@ -358,9 +358,6 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
                 <span className="reader-toggle__burst" aria-hidden="true">
                   <span className="reader-toggle__face">{expanded ? 'Close' : 'Open'}</span>
                 </span>
-                <span className="reader-toggle__label">
-                  {expanded ? 'Close book' : 'Open book'} <span aria-hidden="true">↗</span>
-                </span>
               </button>
             ) : null}
           </div>
