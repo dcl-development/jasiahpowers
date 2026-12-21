@@ -2394,9 +2394,23 @@ code {
    through closed idle, opening, browsing, and closing. */
 .book-reader { position:relative; width:100%; min-width:0; display:grid; gap:10px; }
 .reader-stage { position:relative; width:100%; aspect-ratio:1.21; container-type:inline-size; touch-action:pan-y; isolation:isolate; }
-.reader-perspective { position:absolute; width:var(--reader-scene-width,90%); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width,90%)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; transition:width 920ms cubic-bezier(.22,.7,.25,1),left 920ms cubic-bezier(.22,.7,.25,1); }
+.book-reader--closed,
+.book-reader--closing {
+  --reader-scene-width: 90%;
+  --reader-book-offset: -25%;
+  --reader-shadow-left: 28%;
+  --reader-shadow-right: 28%;
+}
+.book-reader--opening,
+.book-reader--open {
+  --reader-scene-width: 90%;
+  --reader-book-offset: -7%;
+  --reader-shadow-left: 10%;
+  --reader-shadow-right: 14%;
+}
+.reader-perspective { position:absolute; width:var(--reader-scene-width); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; transition:width 920ms cubic-bezier(.22,.7,.25,1),left 920ms cubic-bezier(.22,.7,.25,1); }
 .reader-center,.reader-pose,.reader-spin,.reader-assembly { position:absolute; inset:0; transform-style:preserve-3d; }
-.reader-center { transform:translateX(var(--reader-book-offset,-7%)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
+.reader-center { transform:translateX(var(--reader-book-offset)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
 .reader-pose,.reader-spin { transform-origin:75% 50%; }
 .reader-assembly { --paper-depth:clamp(7px,3.4cqw,25px); --board:#111419; --page-stock:#ebe5d9; }
 .reader-block,.reader-hinged-cover { position:absolute; top:0; bottom:0; left:50%; width:50%; transform-style:preserve-3d; }
@@ -2443,8 +2457,19 @@ code {
 .reader-leaf-face--back { transform:rotateY(180deg); }
 @keyframes reader-turn-next { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(-180deg); } }
 @keyframes reader-turn-prev { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(180deg); } }
-.reader-shadow { position:absolute; left:var(--reader-shadow-left,10%); right:var(--reader-shadow-right,14%); bottom:var(--reader-shadow-bottom,2%); height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); opacity:.8; transition:left 920ms,right 920ms,opacity 920ms; }
-.reader-hit { position:absolute; inset:5% 20% 7%; border:0; padding:0; background:transparent; cursor:pointer; }
+.reader-shadow { position:absolute; left:var(--reader-shadow-left); right:var(--reader-shadow-right); bottom:var(--reader-shadow-bottom,2%); height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); opacity:.85; transition:left 920ms,right 920ms,opacity 920ms; }
+.book-reader--closed .reader-hit,
+.book-reader--closing .reader-hit {
+  position:absolute;
+  top:5%;
+  bottom:7%;
+  left:calc((100% - var(--reader-scene-width) * 0.5) / 2);
+  width:calc(var(--reader-scene-width) * 0.5);
+  border:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
 .reader-page-hits { position:absolute; inset:6% 5%; display:grid; grid-template-columns:1fr 1fr; }
 .reader-page-hits button { background:transparent; border:0; padding:0; cursor:pointer; }
 .reader-page-hits button:disabled { cursor:default; }
@@ -2574,17 +2599,21 @@ code {
     box-sizing: border-box;
   }
   .book-product__media .book-reader { gap: 8px; }
-  .book-product__media .book-reader--closed .reader-perspective,
-  .book-product__media .book-reader--closing .reader-perspective { width: 62%; }
+  .book-product__media .book-reader--closed,
+  .book-product__media .book-reader--closing {
+    --reader-scene-width: 62%;
+  }
+  .book-product__media .book-reader--opening,
+  .book-product__media .book-reader--open {
+    --reader-scene-width: 84%;
+  }
   .book-product__media .book-reader--closed .reader-center,
   .book-product__media .book-reader--closing .reader-center {
-    transform: translateX(var(--reader-book-offset, -7%)) scale(0.9);
+    transform: translateX(var(--reader-book-offset)) scale(0.9);
   }
-  .book-product__media .book-reader--opening .reader-perspective,
-  .book-product__media .book-reader--open .reader-perspective { width: 84%; }
   .book-product__media .book-reader--opening .reader-center,
   .book-product__media .book-reader--open .reader-center {
-    transform: translateX(var(--reader-book-offset, -7%)) scale(1);
+    transform: translateX(var(--reader-book-offset)) scale(1);
   }
   .book-product__media .book-reader--closed .reader-pose { animation: reader-idle-shop 5.6s ease-in-out infinite; }
   .book-product__media .reader-footer .reader-thumbs {
@@ -2598,13 +2627,11 @@ code {
 }
 .reader-toggle {
   --burst-star: polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%);
-  display: inline-grid;
-  grid-template-columns: auto minmax(0, auto);
+  display: inline-flex;
   align-items: center;
-  gap: clamp(5px, 1.5vw, 8px);
+  justify-content: center;
   margin: 0;
   padding: 0;
-  max-width: min(100%, 14.5rem);
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -2631,19 +2658,7 @@ code {
   text-transform: uppercase;
   -webkit-text-stroke: 0.02em;
 }
-.reader-toggle__label {
-  font-family: var(--font-display);
-  font-size: clamp(12px, 3vw, 17px);
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 1.05;
-  text-align: left;
-  white-space: nowrap;
-}
-.reader-toggle--open .reader-toggle__label,
-.reader-toggle--close .reader-toggle__label { text-decoration: underline; text-underline-offset: 0.18em; }
-.reader-toggle:is(:hover,:focus-visible) .reader-toggle__label { opacity: 0.82; }
+.reader-toggle:is(:hover,:focus-visible) .reader-toggle__burst { opacity: 0.88; }
 .reader-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 2px; }
 .reader-toggle:disabled { opacity: 0.45; cursor: default; }
 
