@@ -1117,6 +1117,16 @@ button {
     transition: transform .85s cubic-bezier(.22,.7,.23,1);
   }
 
+  .home-book .book-turn.home-book-exit,
+  .home-book .book-burst-sync.home-book-exit {
+    opacity: 0;
+    filter: blur(.6px);
+    transition:
+      opacity .28s cubic-bezier(.4, 0, .2, 1),
+      filter .28s cubic-bezier(.4, 0, .2, 1);
+    pointer-events: none;
+  }
+
   .home-video-award::after {
     animation: home-video-shine 14s ease-in-out infinite;
   }
@@ -2384,13 +2394,10 @@ code {
    through closed idle, opening, browsing, and closing. */
 .book-reader { position:relative; width:100%; min-width:0; display:grid; gap:10px; }
 .reader-stage { position:relative; width:100%; aspect-ratio:1.21; container-type:inline-size; touch-action:pan-y; isolation:isolate; }
-.reader-perspective { position:absolute; width:var(--reader-scene-width,90%); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width,90%)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; }
+.reader-perspective { position:absolute; width:var(--reader-scene-width,90%); aspect-ratio:1056/776; left:calc((100% - var(--reader-scene-width,90%)) / 2); top:50%; transform:translateY(-50%); perspective:240cqw; perspective-origin:50% 45%; pointer-events:none; transition:width 920ms cubic-bezier(.22,.7,.25,1),left 920ms cubic-bezier(.22,.7,.25,1); }
 .reader-center,.reader-pose,.reader-spin,.reader-assembly { position:absolute; inset:0; transform-style:preserve-3d; }
-.reader-center { transform:translateX(var(--reader-closed-offset,-25%)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
+.reader-center { transform:translateX(var(--reader-book-offset,-7%)); transition:transform 920ms cubic-bezier(.22,.7,.25,1); }
 .reader-pose,.reader-spin { transform-origin:75% 50%; }
-.book-reader--opening .reader-center,
-.book-reader--open .reader-center { transform:translateX(var(--reader-open-offset,-7%)); }
-.book-reader--closing .reader-center { transform:translateX(var(--reader-closed-offset,-25%)); }
 .reader-assembly { --paper-depth:clamp(7px,3.4cqw,25px); --board:#111419; --page-stock:#ebe5d9; }
 .reader-block,.reader-hinged-cover { position:absolute; top:0; bottom:0; left:50%; width:50%; transform-style:preserve-3d; }
 .reader-block > span,.reader-cover-outside,.reader-cover-inside,.reader-paper { position:absolute; display:block; inset:0; }
@@ -2436,9 +2443,7 @@ code {
 .reader-leaf-face--back { transform:rotateY(180deg); }
 @keyframes reader-turn-next { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(-180deg); } }
 @keyframes reader-turn-prev { from { transform:translateZ(5px) rotateY(0deg); } to { transform:translateZ(5px) rotateY(180deg); } }
-.reader-shadow { position:absolute; left:var(--reader-shadow-left,25%); right:var(--reader-shadow-right,25%); bottom:var(--reader-shadow-bottom,2%); height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); transition:left 920ms,right 920ms,opacity 920ms; }
-.book-reader--opening .reader-shadow,
-.book-reader--open .reader-shadow { left:10%; right:14%; opacity:.8; }
+.reader-shadow { position:absolute; left:var(--reader-shadow-left,10%); right:var(--reader-shadow-right,14%); bottom:var(--reader-shadow-bottom,2%); height:7%; background:radial-gradient(ellipse,#170f084d,transparent 69%); opacity:.8; transition:left 920ms,right 920ms,opacity 920ms; }
 .reader-hit { position:absolute; inset:5% 20% 7%; border:0; padding:0; background:transparent; cursor:pointer; }
 .reader-page-hits { position:absolute; inset:6% 5%; display:grid; grid-template-columns:1fr 1fr; }
 .reader-page-hits button { background:transparent; border:0; padding:0; cursor:pointer; }
@@ -2569,11 +2574,18 @@ code {
     box-sizing: border-box;
   }
   .book-product__media .book-reader { gap: 8px; }
-  .book-product__media .book-reader--closed .reader-perspective { width: 62%; }
-  .book-product__media .book-reader--closed .reader-center { transform: translateX(var(--reader-closed-offset,-25%)) scale(0.9); }
+  .book-product__media .book-reader--closed .reader-perspective,
+  .book-product__media .book-reader--closing .reader-perspective { width: 62%; }
+  .book-product__media .book-reader--closed .reader-center,
+  .book-product__media .book-reader--closing .reader-center {
+    transform: translateX(var(--reader-book-offset, -7%)) scale(0.9);
+  }
   .book-product__media .book-reader--opening .reader-perspective,
-  .book-product__media .book-reader--open .reader-perspective,
-  .book-product__media .book-reader--closing .reader-perspective { width: 84%; }
+  .book-product__media .book-reader--open .reader-perspective { width: 84%; }
+  .book-product__media .book-reader--opening .reader-center,
+  .book-product__media .book-reader--open .reader-center {
+    transform: translateX(var(--reader-book-offset, -7%)) scale(1);
+  }
   .book-product__media .book-reader--closed .reader-pose { animation: reader-idle-shop 5.6s ease-in-out infinite; }
   .book-product__media .reader-footer .reader-thumbs {
     justify-content: flex-start;
