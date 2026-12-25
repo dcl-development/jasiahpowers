@@ -8,7 +8,6 @@ import {HomeIcon} from '@sanity/icons/Home'
 import {ImagesIcon} from '@sanity/icons/Images'
 import {LaunchIcon} from '@sanity/icons/Launch'
 import {ProjectsIcon} from '@sanity/icons/Projects'
-import {ThListIcon} from '@sanity/icons/ThList'
 import {WarningOutlineIcon} from '@sanity/icons/WarningOutline'
 import {Box, Button, Card, Container, Flex, Grid, Heading, Spinner, Stack, Text} from '@sanity/ui'
 import {IntentLink, Link} from 'sanity/router'
@@ -103,7 +102,6 @@ export function StudioHubView({
   loading = false,
   failed = false,
   onRetry,
-  previewMode = false,
 }) {
   const showAttention = attention.length > 0
   const loaded = !loading && !failed
@@ -188,13 +186,9 @@ export function StudioHubView({
                   {attention.map((item) => (
                     <Button
                       key={item.key}
-                      {...(previewMode
-                        ? {}
-                        : {
-                            as: IntentLink,
-                            intent: 'edit',
-                            params: item.intent,
-                          })}
+                      as={IntentLink}
+                      intent="edit"
+                      params={item.intent}
                       mode="ghost"
                       text={item.text}
                       style={{...tapTarget, justifyContent: 'flex-start'}}
@@ -206,62 +200,41 @@ export function StudioHubView({
           ) : null}
 
           {loaded ? (
-            <>
-              <Stack gap={3}>
-                <Heading as="h2" size={1}>
-                  Edit your site
-                </Heading>
-                <Grid gap={2} style={{gridTemplateColumns: 'repeat(auto-fill, minmax(11rem, 1fr))'}}>
-                  {sectionLinks.map((item) => {
-                    const Icon = item.icon
-                    if (!previewMode && item.type && item.id) {
-                      return (
-                        <Button
-                          key={item.path}
-                          as={IntentLink}
-                          intent="edit"
-                          params={{id: item.id, type: item.type}}
-                          mode="ghost"
-                          icon={Icon}
-                          text={item.label}
-                          style={tapTarget}
-                        />
-                      )
-                    }
+            <Stack gap={3}>
+              <Heading as="h2" size={1}>
+                Edit your site
+              </Heading>
+              <Grid gap={2} style={{gridTemplateColumns: 'repeat(auto-fill, minmax(11rem, 1fr))'}}>
+                {sectionLinks.map((item) => {
+                  const Icon = item.icon
+                  if (item.type && item.id) {
                     return (
                       <Button
                         key={item.path}
-                        {...(previewMode
-                          ? {}
-                          : {as: Link, href: structureHref(basePath, item.path)})}
+                        as={IntentLink}
+                        intent="edit"
+                        params={{id: item.id, type: item.type}}
                         mode="ghost"
                         icon={Icon}
                         text={item.label}
                         style={tapTarget}
                       />
                     )
-                  })}
-                </Grid>
-              </Stack>
-
-              <Stack gap={2}>
-                <Heading as="h2" size={1}>
-                  All content
-                </Heading>
-                <Button
-                  {...(previewMode
-                    ? {}
-                    : {as: Link, href: `${basePath.replace(/\/$/, '')}/structure`})}
-                  mode="bleed"
-                  icon={ThListIcon}
-                  text="Open content list"
-                  style={tapTarget}
-                />
-                <Text size={1} muted>
-                  Same sections as above, plus the full Studio sidebar.
-                </Text>
-              </Stack>
-            </>
+                  }
+                  return (
+                    <Button
+                      key={item.path}
+                      as={Link}
+                      href={structureHref(basePath, item.path)}
+                      mode="ghost"
+                      icon={Icon}
+                      text={item.label}
+                      style={tapTarget}
+                    />
+                  )
+                })}
+              </Grid>
+            </Stack>
           ) : null}
         </Stack>
       </Container>
