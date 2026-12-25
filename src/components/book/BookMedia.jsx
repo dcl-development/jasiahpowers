@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { imageMeta, imageSrc } from '@/lib/image'
 import CurvedBookPage from '@/components/book/CurvedBookPage'
 import { BOOK_PAGE_PHOTO_WIDTH, preloadBookSpread } from '@/components/book/bookPagePhotos'
+import { BOOK_MEDIA_VIEWER_LABELS } from '@/lib/bookMediaLabels'
 import { primeSpinForOpen, settleSpinForClose, settleSpinForOpen, BOOK_OPEN_MS } from './bookMotion'
 
 const TURN = 780
@@ -89,7 +90,7 @@ export default function BookMedia({ photos, viewer, initialOpen = false }) {
   const mounted = useRef(false)
   const gesture = useRef(null)
   const lastSwipe = useRef(0)
-  const labels = viewer || {}
+  const labels = {...BOOK_MEDIA_VIEWER_LABELS, ...viewer}
 
   useEffect(() => {
     mounted.current = true

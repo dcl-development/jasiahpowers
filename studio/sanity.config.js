@@ -3,6 +3,7 @@ import {structureTool} from 'sanity/structure'
 import {schemaTypes} from './schemaTypes'
 import {structure} from './structure'
 import {StudioIcon} from './icon'
+import {hubPlugin} from './hubPlugin'
 
 const SINGLETONS = new Set(['homePage', 'photoGallery', 'siteSettings', 'bookPage'])
 
@@ -32,7 +33,7 @@ export default defineConfig({
   projectId,
   dataset,
 
-  plugins: [structureTool({structure})],
+  plugins: [hubPlugin(), structureTool({structure})],
 
   schema: {
     types: schemaTypes,
