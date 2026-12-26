@@ -18,6 +18,9 @@ import {
   PHOTOS_ID,
   SITE_SETTINGS_ID,
 } from '../lib/documentIds'
+import {announcementStatus, formatCopiesSold, shopStatusLine} from '../lib/hubDashboard'
+
+export {buildHubAttention} from '../lib/hubDashboard'
 
 const tapTarget = {minHeight: '44px'}
 
@@ -46,58 +49,38 @@ function siteOrigin() {
   return process.env.NEXT_PUBLIC_SITE_URL || 'https://jasiahpowers.com'
 }
 
-export function buildHubAttention(data) {
-  if (!data) return []
-  const items = []
-  const book = data.book
-  if (book?.pauseSales) {
-    items.push({
-      key: 'paused',
-      text: 'Sales are paused on the Shop page',
-      intent: {id: BOOK_PAGE_ID, type: 'bookPage'},
-    })
-  }
-  const announcementOn = book?.showHomeAnnouncement === true
-  const announcementText = String(book?.homeAnnouncementText || '').trim()
-  if (announcementOn && !announcementText) {
-    items.push({
-      key: 'announcement',
-      text: 'Homepage announcement is on but the text is empty',
-      intent: {id: BOOK_PAGE_ID, type: 'bookPage'},
-    })
-  }
-  const draftLabels = {
-    homePage: 'Homepage has unpublished changes',
-    photoGallery: 'Photos has unpublished changes',
-    bookPage: 'Shop has unpublished changes',
-    siteSettings: 'Site settings has unpublished changes',
-  }
-  const draftIds = {
-    homePage: HOME_PAGE_ID,
-    photoGallery: PHOTOS_ID,
-    bookPage: BOOK_PAGE_ID,
-    siteSettings: SITE_SETTINGS_ID,
-  }
-  const draftTypes = {
-    homePage: 'homePage',
-    photoGallery: 'photoGallery',
-    bookPage: 'bookPage',
-    siteSettings: 'siteSettings',
-  }
-  for (const [key, label] of Object.entries(draftLabels)) {
-    if (data.drafts?.[key]) {
-      items.push({
-        key: `draft-${key}`,
-        text: label,
-        intent: {id: draftIds[key], type: draftTypes[key]},
-      })
-    }
-  }
-  return items
+function StatusRow({label, value, detail, tone = 'default'}) {
+  return (
+    <Card tone={tone} border radius={3} padding={3}>
+      <Stack gap={2}>
+        <Text size={1} muted>
+          {label}
+        </Text>
+        <Text size={2} weight="semibold">
+          {value}
+        </Text>
+        {detail ? (
+          <Text size={1} muted>
+            {detail}
+          </Text>
+        ) : null}
+      </Stack>
+    </Card>
+  )
+}
+
+function unpublishedSummary(count) {
+  if (count === 0) return {label: 'Published', tone: 'default'}
+  if (count === 1) return {label: '1 section has unpublished changes', tone: 'caution'}
+  return {label: `${count} sections have unpublished changes`, tone: 'caution'}
 }
 
 export function StudioHubView({
   basePath = '/studio',
+  book = null,
+  stats = null,
+  statsFailed = false,
+  unpublishedCount = 0,
   attention = [],
   loading = false,
   failed = false,
@@ -105,6 +88,10 @@ export function StudioHubView({
 }) {
   const showAttention = attention.length > 0
   const loaded = !loading && !failed
+  const shop = shopStatusLine({book, stats})
+  const copiesLine = formatCopiesSold(stats, book?.startingInventory)
+  const announcement = announcementStatus(book)
+  const unpublished = unpublishedSummary(unpublishedCount)
 
   return (
     <Box padding={[3, 4, 5, 6]} style={{overflow: 'auto', height: '100%'}}>
@@ -152,7 +139,7 @@ export function StudioHubView({
           {failed ? (
             <Card tone="critical" border radius={3} padding={3}>
               <Flex align="center" gap={3} wrap="wrap">
-                <Text size={1}>Could not load reminders.</Text>
+                <Text size={1}>Could not load status.</Text>
                 <Button
                   text="Retry"
                   mode="ghost"
@@ -171,6 +158,34 @@ export function StudioHubView({
                 Loading…
               </Text>
             </Flex>
+          ) : null}
+
+          {loaded && book ? (
+            <Stack gap={3}>
+              <Heading as="h2" size={1}>
+                Status
+              </Heading>
+              <Grid gap={2} columns={[1, 2]}>
+                <StatusRow
+                  label="Shop"
+                  value={shop.label}
+                  detail={
+                    statsFailed ? 'Could not refresh sales count — try Retry.' : copiesLine
+                  }
+                  tone={shop.tone}
+                />
+                <StatusRow
+                  label="Homepage bar"
+                  value={announcement.label}
+                  tone={announcement.tone}
+                />
+                <StatusRow
+                  label="Site content"
+                  value={unpublished.label}
+                  tone={unpublished.tone}
+                />
+              </Grid>
+            </Stack>
           ) : null}
 
           {loaded && showAttention ? (
