@@ -29,13 +29,6 @@ const base = {
 
 const viewerDefaults = {
   pauseSalesMessage: 'Sales are paused.',
-  mediaViewerRegionLabel: 'Book photos',
-  mediaViewerPreviousLabel: 'Previous photo',
-  mediaViewerNextLabel: 'Next photo',
-  mediaViewerOpenCoverLabel: 'Open book to photo {index} of {total}',
-  mediaViewerThumbLabel: 'Show photo {index} of {total}',
-  mediaViewerPageStatus: 'Photo {index} of {total}',
-  mediaViewerQuantityLabel: 'Qty',
 }
 
 if (!projectId || !dataset) {

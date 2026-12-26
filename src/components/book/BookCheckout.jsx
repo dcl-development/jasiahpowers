@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import BookShare from '@/components/book/BookShare'
 import { MAX_COPIES_PER_ORDER } from '@/lib/bookConstants'
+import { BOOK_MEDIA_VIEWER_LABELS } from '@/lib/bookMediaLabels'
 
 export default function BookCheckout({
   soldOut,
   paused = false,
   maxQuantity,
   checkoutReady,
-  quantityLabel = '',
+  quantityLabel = BOOK_MEDIA_VIEWER_LABELS.mediaViewerQuantityLabel,
   shippingSummary = '',
 }) {
   const [quantity, setQuantity] = useState(1)

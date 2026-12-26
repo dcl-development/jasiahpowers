@@ -4,6 +4,7 @@ import BookDescription from '@/components/book/BookDescription'
 import BookMedia from '@/components/book/BookMedia'
 import Reveal from '@/components/motion/Reveal'
 import { getBookInventoryState, quantityLimit } from '@/lib/bookInventory'
+import { BOOK_MEDIA_VIEWER_LABELS } from '@/lib/bookMediaLabels'
 import { bookPageQuery } from '@/lib/queries'
 import { sanityFetch, urlFor } from '@/lib/sanity'
 import { bookStripeConfigured } from '@/lib/stripe'
@@ -105,14 +106,7 @@ export default async function ShopPage(props) {
           <BookMedia
             photos={page.photos}
             initialOpen={searchParams?.open === '1'}
-            viewer={{
-              mediaViewerRegionLabel: page.mediaViewerRegionLabel,
-              mediaViewerPreviousLabel: page.mediaViewerPreviousLabel,
-              mediaViewerNextLabel: page.mediaViewerNextLabel,
-              mediaViewerOpenCoverLabel: page.mediaViewerOpenCoverLabel,
-              mediaViewerThumbLabel: page.mediaViewerThumbLabel,
-              mediaViewerPageStatus: page.mediaViewerPageStatus,
-            }}
+            viewer={BOOK_MEDIA_VIEWER_LABELS}
           />
         </Reveal>
 
@@ -160,7 +154,7 @@ export default async function ShopPage(props) {
                   paused={inventory.paused}
                   maxQuantity={maxQuantity}
                   checkoutReady={bookStripeConfigured()}
-                  quantityLabel={page.mediaViewerQuantityLabel}
+                  quantityLabel={BOOK_MEDIA_VIEWER_LABELS.mediaViewerQuantityLabel}
                   shippingSummary={page.shippingSummary}
                 />
               </div>
