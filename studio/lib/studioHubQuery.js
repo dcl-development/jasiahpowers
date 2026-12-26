@@ -3,6 +3,7 @@ import {BOOK_PAGE_ID, HOME_PAGE_ID, PHOTOS_ID, SITE_SETTINGS_ID} from './documen
 export const studioHubQuery = `{
   "book": *[_type == "bookPage"][0]{
     pauseSales,
+    startingInventory,
     showHomeAnnouncement,
     homeAnnouncementText
   },
