@@ -1096,6 +1096,13 @@ button {
     animation-delay: -1.1s;
   }
 
+  @media (max-width: 759px) {
+    .home-video-tilt {
+      animation: video-collectible-idle-2d 7.2s ease-in-out infinite;
+      animation-delay: -1.1s;
+    }
+  }
+
   .home-video:focus-within .home-video-tilt,
   .home-book:has(.book-burst:focus-visible) .book-idle,
   .home-book:has(.book-burst:focus-visible) .book-burst-motion,
@@ -1157,6 +1164,15 @@ button {
   }
 }
 
+@keyframes video-collectible-idle-2d {
+  0%, 100% {
+    transform: translateY(0.1%) rotateZ(var(--idle-roll-a));
+  }
+  50% {
+    transform: translateY(-0.25%) rotateZ(var(--idle-roll-b));
+  }
+}
+
 @keyframes collectible-shadow {
   0%, 100% { transform: scale(1); opacity: .95; }
   50% { transform: scale(.81); opacity: .58; }
@@ -1183,6 +1199,12 @@ button {
   position: absolute;
   inset: 0;
   z-index: 0;
+}
+
+.home-video-player__surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .home-video-player__host iframe,
@@ -1312,6 +1334,41 @@ button {
 }
 
 @media (max-width: 759px) {
+  /* Cross-origin iframes render at the wrong scale when any ancestor uses
+     preserve-3d + perspective (common mobile Chrome GPU bug). Keep the
+     float/tilt motion in 2D and drop plaque extrusion layers on small screens. */
+  .home-video-float {
+    perspective: none;
+  }
+
+  .home-video-tilt,
+  .home-video-plaque,
+  .home-video-award,
+  .home-video-embed.home-video-player {
+    transform-style: flat;
+  }
+
+  .home-video-depth {
+    display: none;
+  }
+
+  .home-video-tilt {
+    transform: rotateZ(-0.6deg);
+    animation: video-collectible-idle-2d 7.2s ease-in-out infinite;
+    animation-delay: -1.1s;
+  }
+
+  .home-video-player__host,
+  .home-video-player__surface {
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .home-video-player__iframe {
+    transform: translate3d(0, 0, 0);
+  }
+
   .home-video-player__chrome {
     gap: 3px;
     padding: 4px 5px 5px;
