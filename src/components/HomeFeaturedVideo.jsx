@@ -103,6 +103,27 @@ export default function HomeFeaturedVideo({ videoId }) {
     setReady(true)
   }, [])
 
+  const syncPlayerSize = useCallback(() => {
+    const player = playerRef.current
+    const shell = shellRef.current
+    if (!shell) return
+
+    const width = Math.round(shell.clientWidth)
+    const height = Math.round(shell.clientHeight)
+    if (width < 1 || height < 1) return
+
+    const iframe =
+      iframeRef.current || shell.querySelector('.home-video-player__iframe')
+    if (iframe) {
+      iframe.style.width = '100%'
+      iframe.style.height = '100%'
+    }
+
+    if (player?.setSize) {
+      player.setSize(width, height)
+    }
+  }, [])
+
   const startPlayback = useCallback(() => {
     const player = playerRef.current
     if (!player?.playVideo || autoplayTriedRef.current) return false
@@ -161,6 +182,7 @@ export default function HomeFeaturedVideo({ videoId }) {
               setMuted(true)
               setReady(true)
               setPlayerReady(true)
+              syncPlayerSize()
             },
             onStateChange: (event) => {
               if (cancelled) return
@@ -196,7 +218,29 @@ export default function HomeFeaturedVideo({ videoId }) {
       playerRef.current = null
       setPlayerReady(false)
     }
-  }, [videoId, embedSrc, startTick, stopTick, syncTime])
+  }, [videoId, embedSrc, startTick, stopTick, syncTime, syncPlayerSize])
+
+  useEffect(() => {
+    const shell = shellRef.current
+    if (!shell || !playerReady) return undefined
+
+    syncPlayerSize()
+
+    const observer = new ResizeObserver(() => {
+      syncPlayerSize()
+    })
+    observer.observe(shell)
+
+    const onOrientation = () => {
+      window.requestAnimationFrame(syncPlayerSize)
+    }
+    window.addEventListener('orientationchange', onOrientation)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('orientationchange', onOrientation)
+    }
+  }, [playerReady, syncPlayerSize])
 
   useEffect(() => {
     const fallback = window.setTimeout(markShellReady, 2800)
@@ -300,17 +344,19 @@ export default function HomeFeaturedVideo({ videoId }) {
       className="video-frame home-video-embed home-video-player"
     >
       <div className="home-video-player__host" ref={hostRef}>
-        {embedSrc ? (
-          <iframe
-            ref={iframeRef}
-            className="home-video-player__iframe"
-            src={embedSrc}
-            title="YouTube video player"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            onLoad={markShellReady}
-          />
-        ) : null}
+        <div className="home-video-player__surface">
+          {embedSrc ? (
+            <iframe
+              ref={iframeRef}
+              className="home-video-player__iframe"
+              src={embedSrc}
+              title="YouTube video player"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              onLoad={markShellReady}
+            />
+          ) : null}
+        </div>
       </div>
       {!ready ? <div className="home-video-player__loading" aria-hidden="true" /> : null}
       <button
