@@ -65,7 +65,10 @@ export function shopStatusLine({book, stats}) {
   if (paused) {
     return {label: 'Sales paused', tone: 'caution'}
   }
-  if (stats?.inventoryKnown && stats.remaining <= 0) {
+  if (!stats?.inventoryKnown) {
+    return {label: 'Sales count unavailable', tone: 'default'}
+  }
+  if (stats.remaining <= 0) {
     return {label: 'Sold out', tone: 'critical'}
   }
   return {label: 'On sale', tone: 'positive'}
