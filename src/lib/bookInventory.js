@@ -14,7 +14,7 @@ import {
  */
 
 const DISPLAY_CACHE_MS = 5000
-let displayCache = { at: 0, sold: null }
+let displayCache = { at: 0, sold: null, reserved: null }
 
 function sessionQuantity(session) {
   const fromMeta = Number(session?.metadata?.quantity)
@@ -52,18 +52,48 @@ export async function paidCopiesFromStripe(stripe) {
   return sold
 }
 
-async function copiesSold({ live }) {
+export async function reservedCopiesFromStripe(stripe) {
+  const now = Math.floor(Date.now() / 1000)
+  let reserved = 0
+  let startingAfter
+  for (let page = 0; page < 30; page += 1) {
+    const list = await stripe.checkout.sessions.list({
+      status: 'open',
+      limit: 100,
+      ...(startingAfter ? { starting_after: startingAfter } : {}),
+    })
+    for (const session of list.data) {
+      if (session.metadata?.product !== BOOK_CHECKOUT_METADATA) continue
+      const expiresAt = session.expires_at
+      if (expiresAt != null && expiresAt <= now) continue
+      reserved += sessionQuantity(session)
+    }
+    if (!list.has_more) break
+    startingAfter = list.data[list.data.length - 1]?.id
+  }
+  return reserved
+}
+
+async function stripeCopyCounts({ live }) {
   const stripe = getStripe()
-  if (!stripe) return null
-  if (!live && displayCache.sold !== null && Date.now() - displayCache.at < DISPLAY_CACHE_MS) {
-    return displayCache.sold
+  if (!stripe) return { sold: null, reserved: null }
+  if (
+    !live &&
+    displayCache.sold !== null &&
+    displayCache.reserved !== null &&
+    Date.now() - displayCache.at < DISPLAY_CACHE_MS
+  ) {
+    return { sold: displayCache.sold, reserved: displayCache.reserved }
   }
   try {
-    const sold = await paidCopiesFromStripe(stripe)
-    displayCache = { at: Date.now(), sold }
-    return sold
+    const [sold, reserved] = await Promise.all([
+      paidCopiesFromStripe(stripe),
+      reservedCopiesFromStripe(stripe),
+    ])
+    displayCache = { at: Date.now(), sold, reserved }
+    return { sold, reserved }
   } catch {
-    return null
+    return { sold: null, reserved: null }
   }
 }
 
@@ -78,12 +108,15 @@ export async function getBookInventoryState({ live = false } = {}) {
     record = null
   }
 
-  const sold = await copiesSold({ live })
-  const known = Boolean(record) && sold !== null
+  const { sold, reserved } = await stripeCopyCounts({ live })
+  const known = Boolean(record) && sold !== null && reserved !== null
 
   const starting = Number(record?.startingInventory ?? 0)
   const paused = Boolean(record?.pauseSales)
-  const remaining = known ? Math.max(0, starting - sold) : MAX_COPIES_PER_ORDER
+  const reservedCopies = known ? reserved : 0
+  const remaining = known
+    ? Math.max(0, starting - sold - reservedCopies)
+    : MAX_COPIES_PER_ORDER
   const soldOut = paused || (known && remaining <= 0)
   const showRemaining = known && !soldOut && remaining <= LOW_STOCK_THRESHOLD
 
