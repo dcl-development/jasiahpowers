@@ -533,10 +533,38 @@ button {
   background: #f4efe6;
 }
 
+.site-footer__primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  flex: 1;
+  min-width: 0;
+}
+
 .site-footer ul {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
+}
+
+.footer-mark {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  opacity: 0.7;
+  transition: opacity 150ms ease;
+}
+
+.footer-mark:hover,
+.footer-mark:focus-visible {
+  opacity: 1;
+}
+
+.footer-mark img {
+  display: block;
+  width: 70px;
+  height: auto;
 }
 
 .site-footer a,
