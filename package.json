@@ -22,7 +22,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "resend": "^6.51.2",
-    "sanity": "^6.20.0",
+    "sanity": "^7.1.0",
     "stripe": "^18.0.0",
     "styled-components": "^6.7.0",
     "three": "^0.188.0"
